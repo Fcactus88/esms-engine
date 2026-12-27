@@ -13,6 +13,7 @@ export type Locale = {
     unknownTactic: Text; squadSize: (substitutes: number) => string; firstNotKeeper: string; unknownPosition: Text; repeated: Text; notInRoster: Text;
     injured: (player: string, matches: number) => string; suspended: (player: string, matches: number) => string; oneKeeper: string;
     range: (what: string, count: number, min: number, max: number) => string; lines: Record<'DF' | 'MF' | 'DM' | 'AM' | 'FW', string>;
+    unknownSide: Text; instruction: Text; setPieceTaker: Text; marking: Text;
     penaltyTaker: Text; aggression: string; inOrder: Text; tooManyOrders: Text; playerOut: string; playerIn: string; position: string; tactic: string;
     player: string; noCondition: string; repeatedCondition: string; conditionPosition: string; condition: string;
   };

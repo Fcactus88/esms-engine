@@ -17,6 +17,11 @@
 [GETS_PAST] {\nMin. %s :(%s) %s is too fast for %s}
 [GETS_PAST] {\nMin. %s :(%s) %s dummies one way, goes the other and %s is beaten}
 
+[DRIBBLE_LOST] {\nMin. %s :(%s) %s tries to dribble past %s but there is no way through}
+[DRIBBLE_LOST] {\nMin. %s :(%s) %s runs at %s and cannot shake off the marker}
+[DRIBBLE_LOST] {\nMin. %s :(%s) %s tries a trick but %s does not fall for it}
+[DRIBBLE_LOST] {\nMin. %s :(%s) %s looks for the way round and %s stays goal side}
+
 [ASSISTEDCHANCE] {\nMin. %s :(%s) %s lifts his head and picks out %s}
 [ASSISTEDCHANCE] {\nMin. %s :(%s) %s threads it through for %s}
 [ASSISTEDCHANCE] {\nMin. %s :(%s) %s sends a long ball towards %s}
@@ -179,6 +184,9 @@
 [INJURY] {\nMin. %s :(%s) %s goes down holding his leg\n          ...  He cannot go on}
 [INJURY] {\nMin. %s :(%s) %s asks to come off\n          ...  It looks like a muscle injury}
 [INJURY] {\nMin. %s :(%s) %s is being carried off on a stretcher}
+
+[MARKING] {\nMin. %s :(%s) %s is sticking to %s all over the pitch}
+[MARKING] {\nMin. %s :(%s) %s has clear orders: follow %s everywhere}
 
 [CHANGEPOSITION] {\nMin. %s :(%s) %s changes position and will now play as %s}
 [CHANGEPOSITION] {\nMin. %s :(%s) New instructions for %s who moves to %s}

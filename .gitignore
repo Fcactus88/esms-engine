@@ -1,4 +1,5 @@
 node_modules/
+dist/
 # Material of the original without a clear licence: local use only
 language.dat
 test/matches/

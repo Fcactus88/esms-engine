@@ -17,6 +17,11 @@
 [GETS_PAST] {\nMin. %s :(%s) %s es demasiado rápido para %s}
 [GETS_PAST] {\nMin. %s :(%s) %s amaga hacia un lado, sale por el otro y %s se queda atrás}
 
+[DRIBBLE_LOST] {\nMin. %s :(%s) %s intenta regatear a %s pero no hay forma de pasar}
+[DRIBBLE_LOST] {\nMin. %s :(%s) %s encara a %s y no consigue despegarse}
+[DRIBBLE_LOST] {\nMin. %s :(%s) %s prueba un regate pero %s no pica}
+[DRIBBLE_LOST] {\nMin. %s :(%s) %s busca el hueco y %s aguanta bien la posición}
+
 [ASSISTEDCHANCE] {\nMin. %s :(%s) %s levanta la cabeza y encuentra a %s}
 [ASSISTEDCHANCE] {\nMin. %s :(%s) %s filtra el pase para %s}
 [ASSISTEDCHANCE] {\nMin. %s :(%s) %s manda un balón largo hacia %s}
@@ -179,6 +184,9 @@
 [INJURY] {\nMin. %s :(%s) %s cae agarrándose la pierna\n          ...  No puede seguir}
 [INJURY] {\nMin. %s :(%s) %s pide el cambio\n          ...  Parece una lesión muscular}
 [INJURY] {\nMin. %s :(%s) %s se marcha en camilla}
+
+[MARKING] {\nMin. %s :(%s) %s se pega a %s por todo el campo}
+[MARKING] {\nMin. %s :(%s) %s tiene una orden clara: seguir a %s a todas partes}
 
 [CHANGEPOSITION] {\nMin. %s :(%s) %s cambia de posición y jugará de %s}
 [CHANGEPOSITION] {\nMin. %s :(%s) Nuevas instrucciones para %s que pasa a jugar de %s}

@@ -2,16 +2,16 @@ amb
 N
 
 GK Ostrel
-DF Varnick
-DF Tolmero
-DF Quennby
-DF Dravosk
-DM Pellworth
-MF Lindqvarn
-MF Marrodan
-MF Jesprit
-FW Kovatrel
-FW Bassimbo
+DF:R Varnick
+DF:C Tolmero
+DF:C Quennby
+DF:L:OFF Dravosk
+DM:C Pellworth
+MF:C Lindqvarn
+MF:L:OUT Marrodan
+MF:R Jesprit
+FW:C Kovatrel
+FW:C Bassimbo
 
 GK Whitlam
 DF Corvane
@@ -21,4 +21,7 @@ FW Nyholt
 
 PK: Bassimbo
 
+CK: Lindqvarn
+FK: Lindqvarn
+MARK: Pellworth Cardemil
 AGG 10

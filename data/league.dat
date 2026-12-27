@@ -40,6 +40,14 @@ Conceded_Sub_Apps = 1
 Minutes = 1
 Prompt_To_Finish = 0
 Vidi = 0
+Zones = 0
+Side_Factor = 75
+Set_Pieces = 0
+Dribbling = 0
+Age = 0
+Instructions = 0
+Training = 0
+Training_Points = 60
 
 Abilities:
 AB_Goal = 28
@@ -56,6 +64,8 @@ AB_Defeat_Random = 0
 AB_Concede = -10
 AB_Yellow = -2
 AB_Red = -10
+AB_Dribble = 40
+AB_Set = 40
 
 
 Abbrevations:

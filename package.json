@@ -1,13 +1,16 @@
 {
   "name": "esms-engine",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Football match simulation engine in TypeScript, based on ESMS+ 3.40",
   "license": "GPL-2.0-or-later",
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": { "types": "./src/index.ts", "default": "./dist/index.js" },
+  "files": ["dist", "src", "data"],
   "engines": { "node": ">=24" },
   "scripts": {
+    "build": "node --no-warnings scripts/build.js",
+    "prepare": "node --no-warnings scripts/build.js",
     "match": "node src/cli.ts",
     "compare": "node src/compare.ts test/matches",
     "test": "node --no-warnings --test \"test/*.test.ts\""
