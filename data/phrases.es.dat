@@ -1,0 +1,332 @@
+| Commentary phrases for esms-engine (es). Written for this project. GPL v2 or later.
+| One phrase per line: [EVENT] {text}. %s and %d are filled in by the engine, always in the same order.
+| <t1> <t2> teams, <g1> <g2> goalkeepers: write them as separate words. \n is a line break. Encoding: UTF-8.
+| Every language must have the same number of phrases per event, so that a seed gives the same match in all of them.
+
+[CHANCE] {\nMin. %s :(%s) %s encuentra un hueco entre líneas}
+[CHANCE] {\nMin. %s :(%s) %s se gira rápido y encara la portería}
+[CHANCE] {\nMin. %s :(%s) %s recoge un balón suelto en la frontal}
+[CHANCE] {\nMin. %s :(%s) %s avanza con el balón pegado al pie}
+[CHANCE] {\nMin. %s :(%s) %s aparece a la espalda de la defensa}
+[CHANCE] {\nMin. %s :(%s) %s tiene espacio al borde del área}
+[CHANCE] {\nMin. %s :(%s) %s lee el bote antes que nadie}
+[CHANCE] {\nMin. %s :(%s) %s la lleva desde el centro del campo}
+
+[GETS_PAST] {\nMin. %s :(%s) %s sienta a %s con un cambio de ritmo}
+[GETS_PAST] {\nMin. %s :(%s) %s le cuela el balón a %s y sigue adelante}
+[GETS_PAST] {\nMin. %s :(%s) %s es demasiado rápido para %s}
+[GETS_PAST] {\nMin. %s :(%s) %s amaga hacia un lado, sale por el otro y %s se queda atrás}
+
+[ASSISTEDCHANCE] {\nMin. %s :(%s) %s levanta la cabeza y encuentra a %s}
+[ASSISTEDCHANCE] {\nMin. %s :(%s) %s filtra el pase para %s}
+[ASSISTEDCHANCE] {\nMin. %s :(%s) %s manda un balón largo hacia %s}
+[ASSISTEDCHANCE] {\nMin. %s :(%s) %s centra desde la banda\n          ...  %s la está esperando}
+[ASSISTEDCHANCE] {\nMin. %s :(%s) %s tira una pared con %s}
+[ASSISTEDCHANCE] {\nMin. %s :(%s) %s cambia el juego y encuentra a %s en el otro lado}
+[ASSISTEDCHANCE] {\nMin. %s :(%s) %s la deja de cara para %s}
+[ASSISTEDCHANCE] {\nMin. %s :(%s) %s la recupera y busca enseguida a %s}
+
+[GETS_PAST_ASS] {\nMin. %s :(%s) %s rompe la cintura a %s\n          ...  Levanta la vista y encuentra a %s}
+[GETS_PAST_ASS] {\nMin. %s :(%s) %s se va de %s por fuera\n          ...  El centro raso llega a %s}
+[GETS_PAST_ASS] {\nMin. %s :(%s) %s le hace un caño a %s\n          ...  Y ahí va el pase a %s}
+
+[FAR_FREEKICK] {\n          ...  Falta, pero muy lejos\n          ...  Desde ahí no va a tirar nadie}
+[FAR_FREEKICK] {\n          ...  Falta cerca del centro del campo\n          ...  Tendrán que jugarla}
+
+[FREEKICK] {\n          ...  Falta en una posición peligrosa}
+[FREEKICK] {\n          ...  Falta al borde del área\n          ...  Se coloca la barrera}
+[FREEKICK] {\n          ...  El árbitro señala la falta\n          ...  Desde ahí se puede tirar}
+
+[INDIRECT_FREEKICK] {\n          ...  El árbitro levanta el brazo: falta indirecta}
+[INDIRECT_FREEKICK] {\n          ...  Falta indirecta\n          ...  Alguien tiene que tocarla antes}
+
+[TACKLE4CORNER] {\n          ...  %s se estira y la manda a córner}
+[TACKLE4CORNER] {\n          ...  %s la bloquea y concede el córner}
+[TACKLE4CORNER] {\n          ...  %s llega justo a tiempo}
+
+[SAVE4CORNER] {\n          ...  %s la saca por encima del larguero}
+[SAVE4CORNER] {\n          ...  %s la desvía junto al palo}
+[SAVE4CORNER] {\n          ...  %s la despeja en plena estirada}
+
+[SAVE] {\n          ...  %s la para}
+[SAVE] {\n          ...  %s la atrapa en dos tiempos}
+[SAVE] {\n          ...  %s estaba bien colocado y se queda con ella}
+[SAVE] {\n          ...  %s se tira rápido y tapa el balón}
+[SAVE] {\n          ...  %s despeja con los dos puños}
+[SAVE] {\n          ...  Directa a %s que ni se mueve}
+[SAVE] {\n          ...  %s saca el pie y evita el gol}
+[SAVE] {\n          ...  ¡Qué parada de %s !}
+
+[DEFLECTION4CORNER] {\n          ...  Toca en un rival y se va fuera}
+[DEFLECTION4CORNER] {\n          ...  Rebota en un defensa}
+
+[OFFTARGET] {\n          ...  Se va fuera}
+[OFFTARGET] {\n          ...  Se marcha por encima del larguero}
+[OFFTARGET] {\n          ...  ¡Rozando el palo!}
+[OFFTARGET] {\n          ...  Acaba en la grada}
+[OFFTARGET] {\n          ...  Toca la red por fuera}
+[OFFTARGET] {\n          ...  Se ha echado muy atrás\n          ...  Demasiado alta}
+[OFFTARGET] {\n          ...  ¡Al palo y fuera!}
+[OFFTARGET] {\n          ...  Le sale cruzada y se pierde}
+
+[CORNER] {\n          ...  CÓRNER}
+
+[CORNER_TAKEN] {\n          ...  %s la pone en el área}
+[CORNER_TAKEN] {\n          ...  %s saca en corto, la recibe de vuelta y centra}
+[CORNER_TAKEN] {\n          ...  %s busca el primer palo}
+
+[CORNER_CLEARED] {\n          ...  %s despeja de cabeza}
+[CORNER_CLEARED] {\n          ...  %s la manda lejos}
+[CORNER_CLEARED] {\n          ...  %s mete el pie y acaba con el peligro}
+
+[CORNER_CAUGHT] {\n          ...  %s sale y la atrapa}
+[CORNER_CAUGHT] {\n          ...  %s se la queda por encima de todos}
+
+[CORNER_SHOT] {\n          ...  %s salta para rematar}
+[CORNER_SHOT] {\n          ...  %s llega desde atrás y le pega de primeras}
+[CORNER_SHOT] {\n          ...  %s se la encuentra en los pies y tira}
+
+[PASSED_FK] {\n          ...  %s la toca para %s}
+[PASSED_FK] {\n          ...  %s la cuelga para %s}
+[PASSED_FK] {\n          ...  %s sorprende a la barrera con un pase corto a %s}
+
+[SHOT_FK] {\n          ...  %s tira a puerta}
+[SHOT_FK] {\n          ...  %s la pone con rosca por encima de la barrera}
+[SHOT_FK] {\n          ...  %s le pega fuerte y raso}
+
+[TACKLE] {\n          ...  %s le quita el balón}
+[TACKLE] {\n          ...  %s le cierra el paso}
+[TACKLE] {\n          ...  %s se anticipa y la roba limpiamente}
+[TACKLE] {\n          ...  %s se lanza al suelo y despeja}
+[TACKLE] {\n          ...  %s no le deja girarse}
+[TACKLE] {\n          ...  %s lo lee bien y la corta}
+[TACKLE] {\n          ...  Buena defensa de %s}
+[TACKLE] {\n          ...  %s se pega a él y frena el ataque}
+
+[RECOVERY_TACKLE] {\n          ...  %s vuelve atrás y corrige su error}
+[RECOVERY_TACKLE] {\n          ...  Superado una vez, %s no se rinde y la recupera}
+
+[ONE_ON_ONE] {\n          ...  %s se planta solo\n          ...  ¡Solo le queda %s !}
+[ONE_ON_ONE] {\n          ...  No hay nadie delante de %s\n          ...  Sale a por él %s}
+
+[ONE_OFFTARGET] {\n          ...  %s intenta la vaselina sobre %s\n          ...  ¡Cae fuera!}
+[ONE_OFFTARGET] {\n          ...  %s se va de %s\n          ...  Se queda sin ángulo y da en el lateral de la red}
+
+[ONE_GOAL] {\n          ...  Espera a que el portero se venza\n          ...  ¡¡GOL!!}
+[ONE_GOAL] {\n          ...  La pica con calma por encima del portero\n          ...  ¡¡GOL!!}
+[ONE_GOAL] {\n          ...  Regatea al portero y la empuja\n          ...  ¡¡GOL!!}
+
+[ONE_SAVE] {\n          ...  %s aguanta de pie y la para con el pecho}
+[ONE_SAVE] {\n          ...  %s se lanza a sus pies y se queda el balón}
+
+[CLEARANCE] {\n          ...  El portero está batido\n          ...  ¡Pero %s la saca sobre la línea!}
+[CLEARANCE] {\n          ...  Va hacia dentro\n          ...  ¡ %s llega y la despeja!}
+
+[KNOCK] {\nMin. %s :(%s) %s cojea tras un golpe\n          ...  Va a seguir}
+[KNOCK] {\nMin. %s :(%s) %s se queda un momento en el suelo\n          ...  Se levanta y dice que está bien}
+[KNOCK] {\nMin. %s :(%s) %s necesita el espray\n          ...  Ya está en pie}
+
+[SHOT] {\n          ...  %s tira}
+[SHOT] {\n          ...  %s la engancha de volea}
+[SHOT] {\n          ...  %s prueba desde lejos}
+[SHOT] {\n          ...  %s busca el palo largo}
+[SHOT] {\n          ...  %s lo intenta de cabeza}
+[SHOT] {\n          ...  %s no se lo piensa y le pega}
+[SHOT] {\n          ...  %s controla y tira}
+[SHOT] {\n          ...  %s le pega con el exterior}
+
+[GOAL] {\n          ...  ¡¡GOL!!}
+[GOAL] {\n          ...  ¡¡GOL!!\n          ...  Por toda la escuadra}
+[GOAL] {\n          ...  ¡¡GOL!!\n          ...  El portero solo ha podido mirar}
+[GOAL] {\n          ...  Da en el palo\n          ...  ¡Y entra! ¡¡GOL!!}
+[GOAL] {\n          ...  ¡¡GOL!!\n          ...  Rasa e inalcanzable}
+[GOAL] {\n          ...  El portero la toca\n          ...  Pero no basta: ¡¡GOL!!}
+[GOAL] {\n          ...  ¡¡GOL!!\n          ...  El público en pie}
+[GOAL] {\n          ...  ¡Ha entrado! ¡¡GOL!!}
+
+[EQUALISED] {\n          ...  ¡Empata <t1> !}
+[EQUALISED] {\n          ...  <t1> pone el empate\n          ...  Todo por decidir}
+[EQUALISED] {\n          ...  Vuelta a empezar}
+
+[LEAD] {\n          ...  ¡Se adelanta <t1> !}
+[LEAD] {\n          ...  <t1> se pone por delante}
+
+[HOPE] {\n          ...  <t1> recorta distancias}
+[HOPE] {\n          ...  ¡Todavía hay esperanza para <t1> !}
+
+[CONSOLATIONGOAL] {\n          ...  Es poco consuelo para <t1>}
+[CONSOLATIONGOAL] {\n          ...  Un gol que apenas cambia nada}
+
+[LATEEQUALISER] {\n          ...  ¡Empata <t1> cuando esto se acababa!}
+[LATEEQUALISER] {\n          ...  ¡En el último momento, empata <t1> !}
+
+[LATEWINNER] {\n          ...  ¿Será el gol de la victoria para <t1> ?}
+[LATEWINNER] {\n          ...  A estas alturas del partido\n          ...  <t1> ya saborea la victoria}
+
+[OWNGOAL] {\nMin. %s :(%s) %s intenta despejar\n          ...  ¡La mete en su propia portería! ¡¡GOL EN PROPIA!!}
+[OWNGOAL] {\nMin. %s :(%s) %s la cede de cabeza sin mirar\n          ...  ¡Su portero no estaba ahí! ¡¡GOL EN PROPIA!!}
+
+[HATTRICK] {\n          ...  Es su tercero de hoy: ¡hat-trick!}
+[HATTRICK] {\n          ...  ¡Hat-trick!\n          ...  Se llevará el balón a casa}
+
+[LANDMARK] {\n          ...  Ya lleva %d goles esta temporada}
+[LANDMARK] {\n          ...  Llega a los %d goles esta temporada}
+
+[GOALCANCELLED] {\n          ...  El asistente levanta la bandera\n          ...  NO VALE: fuera de juego}
+[GOALCANCELLED] {\n          ...  El árbitro pita un empujón\n          ...  NO VALE}
+[GOALCANCELLED] {\n          ...  ¡NO VALE!\n          ...  La ha controlado con la mano}
+
+[INJURY] {\nMin. %s :(%s) %s cae agarrándose la pierna\n          ...  No puede seguir}
+[INJURY] {\nMin. %s :(%s) %s pide el cambio\n          ...  Parece una lesión muscular}
+[INJURY] {\nMin. %s :(%s) %s se marcha en camilla}
+
+[CHANGEPOSITION] {\nMin. %s :(%s) %s cambia de posición y jugará de %s}
+[CHANGEPOSITION] {\nMin. %s :(%s) Nuevas instrucciones para %s que pasa a jugar de %s}
+
+[SUB] {\nMin. %s :(%s) %s entra por %s como %s}
+[SUB] {\nMin. %s :(%s) Cambio: entra %s, se va %s\n          ...  Posición: %s}
+[SUB] {\nMin. %s :(%s) Sale el cartel: %s sustituye a %s y jugará de %s}
+
+[NOSUBSLEFT] {\n          ...  No quedan cambios\n          ...  Tendrán que acabar con uno menos}
+[NOSUBSLEFT] {\n          ...  Nadie puede entrar por él\n          ...  Se quedan con uno menos}
+
+[CHANGETACTIC] {\nMin. %s :(%s) %s cambia su táctica a %s}
+[CHANGETACTIC] {\nMin. %s :(%s) Nuevo plan de %s\n          ...  Táctica: %s}
+
+[FOUL] {\n          ...  Falta de %s}
+[FOUL] {\n          ...  %s lo derriba}
+[FOUL] {\n          ...  %s le agarra la camiseta\n          ...  El árbitro lo ha visto}
+[FOUL] {\n          ...  %s llega tarde y le da}
+[FOUL] {\n          ...  %s le pone la zancadilla por detrás}
+[FOUL] {\n          ...  ¡Pita el árbitro!\n          ...  Falta de %s}
+
+[SERIOUSFOUL] {\n          ...  ¡Entrada temeraria de %s !}
+[SERIOUSFOUL] {\n          ...  ¡ %s entra con los tacos por delante!}
+[SERIOUSFOUL] {\n          ...  %s se lo lleva por delante\n          ...  Ha sido muy fea}
+
+[VIOLENTFOUL] {\nMin. %s :(%s) ¡ %s golpea a %s sin balón!\n          ...  El árbitro para el partido}
+[VIOLENTFOUL] {\nMin. %s :(%s) ¡ %s pierde la cabeza y da una patada a %s !\n          ...  Llegan jugadores de todas partes}
+
+[SPITTING] {\nMin. %s :(%s) ¡ %s escupe a %s !\n          ...  Eso no tiene excusa}
+
+[PROFOUL] {\nMin. %s :(%s) %s se escapa solo\n          ...  %s lo agarra a propósito}
+[PROFOUL] {\nMin. %s :(%s) %s solo tenía delante al portero\n          ...  %s lo derriba}
+
+[GK_PROFOUL] {\nMin. %s :(%s) %s se va de todos\n          ...  El portero sale del área y lo derriba}
+
+[PROFOULPEN] {\nMin. %s :(%s) %s entra solo en el área\n          ...  %s lo derriba}
+
+[GK_PROFOULPEN] {\nMin. %s :(%s) %s regatea al portero\n          ...  El portero le agarra la pierna dentro del área}
+
+[PENALTY] {\n          ...  ¡¡PENALTI!!\n          ...  %s coloca el balón en el punto}
+[PENALTY] {\n          ...  El árbitro señala el punto: ¡¡PENALTI!!\n          ...  Lo va a tirar %s}
+[PENALTY] {\n          ...  Dentro del área: ¡¡PENALTI!!\n          ...  %s coge el balón}
+
+[PEN_GOAL] {\n          ...  ¡¡GOL!!}
+[PEN_GOAL] {\n          ...  ¡¡GOL!!\n          ...  El portero se ha ido al otro lado}
+[PEN_GOAL] {\n          ...  ¡¡GOL!!\n          ...  Por el centro}
+
+[PEN_SAVE] {\n          ...  ¡ %s adivina el lado y lo para!}
+[PEN_SAVE] {\n          ...  ¡ %s lo saca con las piernas!}
+
+[PEN_SAVE4CORNER] {\n          ...  ¡ %s la toca y la manda fuera!}
+
+[PEN_OFFTARGET] {\n          ...  ¡La manda por encima del larguero!}
+[PEN_OFFTARGET] {\n          ...  ¡Fuera!\n          ...  Se lleva las manos a la cabeza}
+
+[PS_OUT_PEN] {\n          ...  %s camina hacia el punto}
+[PS_OUT_PEN] {\n          ...  Es el turno de %s}
+
+[INJ_TIMEA] {\nMin. %-3d:(REF) Se añade 1 minuto}
+
+[INJ_TIMEB] {\nMin. %-3d:(REF) Se añaden %d minutos}
+
+[WARNED] {\n          ...  El árbitro habla con él}
+[WARNED] {\n          ...  Esta vez, solo un aviso}
+[WARNED] {\n          ...  Se libra con una reprimenda}
+
+[YELLOWCARD] {\n          ...  TARJETA AMARILLA}
+[YELLOWCARD] {\n          ...  El árbitro se lleva la mano al bolsillo\n          ...  TARJETA AMARILLA}
+[YELLOWCARD] {\n          ...  Sabía que le tocaba\n          ...  TARJETA AMARILLA}
+
+[BADYELLOWCARD] {\n          ...  El árbitro se lo piensa\n          ...  ¡TARJETA AMARILLA! Tiene suerte de seguir}
+[BADYELLOWCARD] {\n          ...  ¡TARJETA AMARILLA!\n          ...  Podía haber sido peor}
+
+[PERSISTANTYELLOW] {\n          ...  Ya estaba avisado\n          ...  TARJETA AMARILLA}
+
+[PERSISTANT2NDYELLOW] {\n          ...  Ya estaba avisado, y amonestado\n          ...  Segunda amarilla: ¡¡TARJETA ROJA!!}
+
+[SECONDYELLOWCARD] {\n          ...  Es su segunda amarilla: ¡¡TARJETA ROJA!!}
+[SECONDYELLOWCARD] {\n          ...  Ya tenía una amarilla\n          ...  ¡¡TARJETA ROJA!!}
+
+[BADSECONDYELLOW] {\n          ...  Con una amarilla ya, ha sido una locura\n          ...  ¡¡TARJETA ROJA!!}
+
+[REDCARD] {\n          ...  ¡¡TARJETA ROJA!!\n          ...  Se va a la calle}
+[REDCARD] {\n          ...  El árbitro no tiene dudas: ¡¡TARJETA ROJA!!}
+[REDCARD] {\n          ...  ¡¡TARJETA ROJA directa!!}
+
+[BADREDCARD] {\n          ...  ¡¡TARJETA ROJA!!\n          ...  Nadie puede quejarse}
+[BADREDCARD] {\n          ...  ¡¡TARJETA ROJA!!\n          ...  Ni espera a verla}
+
+[WONPENALTYSHOOTOUT] {\n\n          ...  ¡¡ %s gana la tanda de penaltis!!}
+[WONPENALTYSHOOTOUT] {\n\n          ...  Se acabó: ¡¡ %s gana en los penaltis!!}
+
+[COMM_MANAGER] {El entrenador de %s}
+
+[COMM_REFEREE] {Árbitro}
+
+[COMM_STAD] {Estadio}
+
+[COMM_HTSCORE] {Resultado al descanso: %s %d-%d %s}
+
+[STARTINGFORMATION] {\n%37s  |  %s}
+
+[COMM_HALFTIME] {\n*************  DESCANSO  ****************}
+
+[COMM_FULLTIME] {\n*************  FINAL  ****************}
+
+[COMM_EXTRATIME] {\n*************  PRÓRROGA  ****************}
+
+[PENALTYSHOOTOUT] {\n*************  TANDA DE PENALTIS  *************}
+
+[COMM_ATTEMPTS] {\nOcasiones}
+
+[COMM_SHOTSONTARGET] {\nTiros a puerta}
+
+[COMM_SHOTSOFFTARGET] {\nTiros fuera}
+
+[COMM_POS] {\nPosesión}
+
+[COMM_CORNERS] {\nCórners}
+
+[COMM_RED] {\nTarjetas rojas}
+
+[COMM_YELLOW] {\nTarjetas amarillas}
+
+[COMM_SUBS] {\nCambios}
+
+[COMM_FOULS] {\nFaltas}
+
+[COMM_TACKLES] {\nEntradas}
+
+[COMM_PASSES] {\nPases clave}
+
+[COMM_SCORE] {\nResultado final}
+
+[COMM_DETAILS] {\nDetalles del partido}
+
+[COMM_STATS] {\nEstadísticas del partido}
+
+[COMM_INFO] {- información del partido}
+
+[COMM_PERFORMER] {Mejor jugador}
+
+[COMM_MOM] { (Mejor del partido)}
+
+[COMM_GOALS] {Goles}
+
+[COMM_SENTOFF] {Expulsados}
+
+[COMM_BOOKED] {\nAmonestados}
+
+[COMM_INJURED] {\nLesionados}

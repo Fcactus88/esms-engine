@@ -1,0 +1,24 @@
+amb
+N
+
+GK Ostrel
+DF Varnick
+DF Tolmero
+DF Quennby
+DF Dravosk
+DM Pellworth
+MF Lindqvarn
+MF Marrodan
+MF Jesprit
+FW Kovatrel
+FW Bassimbo
+
+GK Whitlam
+DF Corvane
+MF Ederwyn
+AM Saltoro
+FW Nyholt
+
+PK: Bassimbo
+
+AGG 10
