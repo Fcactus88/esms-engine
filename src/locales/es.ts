@@ -33,6 +33,12 @@ export const es: Locale = {
     conditionPosition: 'Condición con posición no válida',
     condition: 'Condición no válida',
   },
+  halfTime: {
+    tooMany: left => `Demasiados cambios: ${left === 1 ? 'queda 1' : `quedan ${left}`}`,
+    notPlaying: player => `${player} no está jugando`,
+    notOnBench: player => `${player} no está en el banquillo`,
+    oneKeeper: 'Debe haber un solo portero en el campo',
+  },
   summary: {
     goal: (score, effect, how) => `¡${score}! ${effect}: ${how}.`,
     equalizes: t => [`${t} empata`, `Empate de ${t}`],

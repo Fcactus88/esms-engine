@@ -338,3 +338,11 @@
 [COMM_BOOKED] {\nBooked}
 
 [COMM_INJURED] {\nInjured}
+[CROSS] {\nMin. %s :(%s) %s swings the ball in for %s}
+[CROSS] {\nMin. %s :(%s) %s crosses from deep, looking for %s}
+[CROSS] {\nMin. %s :(%s) %s lifts it into the box and %s goes up}
+[HEADER] {\n          ...  %s gets his head to it}
+[HEADER] {\n          ...  %s rises above the marker and heads it}
+[HEADER] {\n          ...  %s throws himself at the ball, header}
+[HEADER_CLEARED] {\n          ...  %s wins it in the air and clears}
+[HEADER_CLEARED] {\n          ...  %s jumps higher and heads it away}

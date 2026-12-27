@@ -30,11 +30,36 @@ export function num(c: Config, key: string, fallback = 0): number {
 }
 
 /** Switches of what is not in ESMS+. In league.dat they are 0; without them the match is the original's. */
-export const EXTENSIONS = ['Zones', 'Set_Pieces', 'Dribbling', 'Age', 'Instructions', 'Training'] as const;
+export const EXTENSIONS = ['Zones', 'Set_Pieces', 'Dribbling', 'Age', 'Instructions', 'Training', 'Crowding', 'Referees', 'Heading', 'Pressing'] as const;
 /** The same configuration with those additions on (all, unless some are given). */
 export function extend(c: Config, which: readonly (typeof EXTENSIONS)[number][] = EXTENSIONS): Config {
   return { ...c, values: { ...c.values, ...Object.fromEntries(which.map(k => [k, '1'])) } };
 }
+
+/**
+ * How much each addition matters, from 1 (hardly at all) to 5 (a lot). With 3, or without the key, each one has its usual strength.
+ * The numbers multiply that strength.
+ */
+export const LEVELS = {
+  Side_Level: [0.2, 0.6, 1, 1.4, 1.8],
+  Crowding_Level: [0.33, 0.67, 1, 1.67, 2.67],
+  Set_Pieces_Level: [0.2, 0.6, 1, 5, 9],
+  Dribbling_Level: [0.2, 0.6, 1, 2, 3],
+  Instructions_Level: [0.2, 0.6, 1, 1.4, 1.8],
+  Age_Level: [0.2, 0.6, 1, 2, 3],
+  Referees_Level: [0.2, 0.6, 1, 1.35, 1.7],
+  Heading_Level: [0.2, 0.6, 1, 2, 3],
+  Pressing_Level: [0.2, 0.6, 1, 1.5, 2],
+} as const satisfies Record<string, readonly number[]>;
+export type LevelName = keyof typeof LEVELS;
+/** Strength of an addition at its level; levels out of range count as the nearest one. */
+export const strength = (c: Config, name: LevelName) => LEVELS[name][Math.min(5, Math.max(1, num(c, name, 3))) - 1];
+
+/**
+ * How many points of the roster make one of ESMS+: 1 on its usual scale, up to 20, and 5 with Skill_Scale = 100.
+ * The match is worked out in points of ESMS+, with decimals, so its formulas keep their balance and every point of the roster counts.
+ */
+export const skillUnit = (c: Config) => (num(c, 'Skill_Scale', 20) || 20) / 20;
 
 // ---------- Tactics ----------
 
@@ -65,28 +90,31 @@ const NUMERIC = ['st', 'tk', 'ps', 'sh', 'ag', 'kab', 'tab', 'pab', 'sab', 'gam'
   'ktk', 'kps', 'sht', 'gls', 'ass', 'dp', 'inj', 'sus', 'fit'] as const;
 /** Columns that are not in ESMS+: dribbling, set pieces and their abilities, after the sides where the player performs (L, C, R or several). */
 const EXTRA = ['dr', 'sp', 'dab', 'spab'] as const;
+/** Heading and its ability, after the others. */
+const AERIAL = ['he', 'hab'] as const;
 export type PlayerRecord = { name: string; age: number; nat: string } & Record<(typeof NUMERIC)[number], number>
-  & { side?: string } & Partial<Record<(typeof EXTRA)[number], number>>;
+  & { side?: string } & Partial<Record<(typeof EXTRA)[number] | (typeof AERIAL)[number], number>>;
 
-/** Dribbling and set pieces of a player whose roster does not have them. */
+/** Dribbling, set pieces and heading of a player whose roster does not have them. Centre-backs and centre-forwards head best. */
 export const dribblingOf = (j: PlayerRecord) => j.dr ?? Math.round((j.ps + j.sh) / 2);
 export const setPiecesOf = (j: PlayerRecord) => j.sp ?? j.ps;
+export const headingOf = (j: PlayerRecord) => j.he ?? Math.round((j.tk + j.sh + Math.max(j.tk, j.sh)) / 3);
 
 export function parseRoster(text: string): PlayerRecord[] {
   const js: PlayerRecord[] = [];
   for (const l of text.split(/\r?\n/).slice(2)) {
     const t = l.trim().split(/\s+/);
     if (t.length < 2) continue;
-    if (t.length !== 27 && t.length !== 32) throw new Error(`Roster line with ${t.length} columns instead of 27 (or 32): ${l}`);
+    if (![27, 32, 34].includes(t.length)) throw new Error(`Roster line with ${t.length} columns instead of 27 (or 32, or 34): ${l}`);
     const j = { name: t[0], age: Number(t[1]), nat: t[2] } as PlayerRecord;
     NUMERIC.forEach((k, i) => {
       j[k] = Number(t[i + 3]);
       if (!Number.isInteger(j[k])) throw new Error(`Non-numeric value for ${t[0]}: ${t[i + 3]}`);
     });
-    if (t.length === 32) {
+    if (t.length > 27) {
       if (!sidesOk(t[27])) throw new Error(`Invalid side for ${t[0]}: ${t[27]}`);
       j.side = t[27];
-      EXTRA.forEach((k, i) => {
+      [...EXTRA, ...AERIAL].slice(0, t.length - 28).forEach((k, i) => {
         const v = j[k] = Number(t[i + 28]);
         if (!Number.isInteger(v)) throw new Error(`Non-numeric value for ${t[0]}: ${t[i + 28]}`);
       });
@@ -97,16 +125,35 @@ export function parseRoster(text: string): PlayerRecord[] {
 }
 
 const HEADER = 'Name         Age Nat St Tk Ps Sh Ag KAb TAb PAb SAb Gam Sub  Min Mom Sav Con Ktk Kps Sht Gls Ass  DP Inj Sus Fit';
-const EXTRA_HEADER = '  Sd Dr Sp DAb SpA';
+const EXTRA_HEADER = '  Sd Dr Sp DAb SpA', AERIAL_HEADER = ' Hd HAb';
+/** Always with a space before: a skill of 100 fills its column. */
+const column = (v: number, width: number) => ` ${v}`.padStart(width);
 const WIDTHS = [3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4];
+
+const SKILL_PAIRS = [['st', 'kab'], ['tk', 'tab'], ['ps', 'pab'], ['sh', 'sab'], ['dr', 'dab'], ['sp', 'spab'], ['he', 'hab']] as const;
+/** The same roster on another scale (from 20 to 100, for instance), with what each player had progressed towards the next point. Skills stay between 1 and the top. */
+export function scaleRoster(js: PlayerRecord[], from: number, to: number): PlayerRecord[] {
+  return js.map(j => {
+    const r = { ...j };
+    for (const [h, ab] of SKILL_PAIRS) {
+      const skill = j[h];
+      if (skill === undefined) continue;
+      const total = ((skill + (j[ab] ?? 300) / 999) * to) / from, v = Math.floor(total);
+      r[h] = Math.min(to, Math.max(1, v));
+      r[ab] = v > to ? 999 : v < 1 ? 1 : Math.min(999, Math.max(1, Math.round((total - v) * 999)));
+    }
+    return r;
+  });
+}
 
 export function writeRoster(js: PlayerRecord[]): string {
   // The extra columns are only written if somebody has them, so an ESMS+ roster stays as it was.
-  const extra = js.some(j => j.side !== undefined || EXTRA.some(k => j[k] !== undefined));
+  const aerial = js.some(j => AERIAL.some(k => j[k] !== undefined)), extra = aerial || js.some(j => j.side !== undefined || EXTRA.some(k => j[k] !== undefined));
   const rows = js.map(j => j.name.padEnd(13) + String(j.age).padStart(3) + j.nat.padStart(4)
-    + NUMERIC.map((k, i) => String(j[k]).padStart(WIDTHS[i])).join('')
-    + (extra ? (j.side ?? 'LCR').padStart(4) + [dribblingOf(j), setPiecesOf(j)].map(v => String(v).padStart(3)).join('') + [j.dab ?? 300, j.spab ?? 300].map(v => String(v).padStart(4)).join('') : ''));
-  const header = HEADER + (extra ? EXTRA_HEADER : '');
+    + NUMERIC.map((k, i) => column(j[k], WIDTHS[i])).join('')
+    + (extra ? (j.side ?? 'LCR').padStart(4) + [dribblingOf(j), setPiecesOf(j)].map(v => column(v, 3)).join('') + [j.dab ?? 300, j.spab ?? 300].map(v => column(v, 4)).join('') : '')
+    + (aerial ? column(headingOf(j), 3) + column(j.hab ?? 300, 4) : ''));
+  const header = HEADER + (extra ? EXTRA_HEADER : '') + (aerial ? AERIAL_HEADER : '');
   return [header, '-'.repeat(header.length), ...rows].join('\r\n') + '\r\n';
 }
 
@@ -133,8 +180,40 @@ export type Lineup = {
   /** Man marking: one of our players follows one of theirs. */
   marking?: { marker: string; target: string };
 };
-/** "FW:L" is a forward on the left. Orders use it too. */
-export const splitPos = (x: string): [pos: string, side?: Side] => x.split(':') as [string, Side?];
+type Place = { pos: string; side?: Side; instruction?: Instruction };
+/** The usual names of the positions, and what each one is for the engine: line, side and, in the wing-backs, their instruction. */
+export const ROLES = {
+  CB: { pos: 'DF', side: 'C' }, LB: { pos: 'DF', side: 'L' }, RB: { pos: 'DF', side: 'R' },
+  LWB: { pos: 'DF', side: 'L', instruction: 'OFF' }, RWB: { pos: 'DF', side: 'R', instruction: 'OFF' },
+  CDM: { pos: 'DM', side: 'C' }, CM: { pos: 'MF', side: 'C' }, LM: { pos: 'MF', side: 'L' }, RM: { pos: 'MF', side: 'R' }, CAM: { pos: 'AM', side: 'C' },
+  LW: { pos: 'FW', side: 'L' }, RW: { pos: 'FW', side: 'R' }, ST: { pos: 'FW', side: 'C' },
+} as const satisfies Record<string, Place>;
+export type Role = keyof typeof ROLES;
+const isRole = (x: string): x is Role => Object.hasOwn(ROLES, x);
+
+/** Reads "LB", "LB:DEF", "DF", "DF:L", "DF::OFF" or "DF:L:OFF". */
+export function parsePosition(text: string): Place {
+  const [name, ...rest] = text.split(':'), place: Place = isRole(name) ? { ...ROLES[name] } : { pos: name };
+  const [side, instruction] = isRole(name) ? [undefined, rest.join(':')] : rest;
+  if (side) place.side = side as Side;
+  if (instruction) place.instruction = instruction as Instruction;
+  return place;
+}
+/** The usual name of a place, or undefined if it has none (no side, or an attacking midfielder on the left). */
+export function roleOf({ pos, side, instruction }: Place): Role | undefined {
+  const same = (Object.keys(ROLES) as Role[]).filter(r => ROLES[r].pos === pos && ROLES[r].side === side);
+  return same.find(r => 'instruction' in ROLES[r] && ROLES[r].instruction === instruction) ?? same[0];
+}
+export function writePosition(p: Place): string {
+  const role = roleOf(p);
+  if (role) return p.instruction && !('instruction' in ROLES[role]) ? `${role}:${p.instruction}` : role;
+  return p.pos + (p.side || p.instruction ? `:${p.side ?? ''}` : '') + (p.instruction ? `:${p.instruction}` : '');
+}
+/** Position and side in an order: "LW" or "FW:L". The side stays undefined if it is not given. */
+export function splitPos(x: string): [pos: string, side?: Side] {
+  const { pos, side } = parsePosition(x);
+  return [pos, side];
+}
 
 export function parseLineup(text: string, benchSize = 5): Lineup {
   const n = 11 + benchSize, lines = text.split(/\r?\n/), head: string[] = [];
@@ -143,11 +222,7 @@ export function parseLineup(text: string, benchSize = 5): Lineup {
   if (head[2 * n + 2] !== 'PK:') throw new Error(`The lineup must have 11 starters and ${benchSize} substitutes, followed by PK:`);
   const a: Lineup = { code: head[0].toLowerCase(), tactic: head[1], players: [], penaltyTaker: head[2 * n + 3], aggression: 10, orders: [] };
   for (let k = 0; k < n; k++) {
-    // POS, POS:SIDE, POS::INSTRUCTION or POS:SIDE:INSTRUCTION
-    const [pos, side, instruction] = head[2 + 2 * k].split(':'), j: Lineup['players'][number] = { pos, name: head[3 + 2 * k] };
-    if (side) j.side = side as Side;
-    if (instruction) j.instruction = instruction as Instruction;
-    a.players.push(j);
+    a.players.push({ ...parsePosition(head[2 + 2 * k]), name: head[3 + 2 * k] });
   }
   for (; i < lines.length; i++) {
     const t = lines[i].trim().split(/\s+/).filter(Boolean);
@@ -198,7 +273,7 @@ export function writeOrder(o: Order): string {
 }
 
 export function writeLineup(a: Lineup): string {
-  const js = a.players.map(j => `${j.pos}${j.side || j.instruction ? `:${j.side ?? ''}` : ''}${j.instruction ? `:${j.instruction}` : ''} ${j.name}`);
+  const js = a.players.map(j => `${writePosition(j)} ${j.name}`);
   return [a.code, a.tactic, '', ...js.slice(0, 11), '', ...js.slice(11), '', `PK: ${a.penaltyTaker}`, '',
     ...(a.cornerTaker ? [`CK: ${a.cornerTaker}`] : []), ...(a.freeKickTaker ? [`FK: ${a.freeKickTaker}`] : []),
     ...(a.marking ? [`MARK: ${a.marking.marker} ${a.marking.target}`] : []), `AGG ${a.aggression}`, ...a.orders.map(writeOrder)].join('\r\n') + '\r\n';

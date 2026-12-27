@@ -2,16 +2,16 @@ amb
 N
 
 GK Ostrel
-DF:R Varnick
-DF:C Tolmero
-DF:C Quennby
-DF:L:OFF Dravosk
-DM:C Pellworth
-MF:C Lindqvarn
-MF:L:OUT Marrodan
-MF:R Jesprit
-FW:C Kovatrel
-FW:C Bassimbo
+RB Varnick
+CB Tolmero
+CB Quennby
+LWB Dravosk
+CDM Pellworth
+CM Lindqvarn
+LM:OUT Marrodan
+RM Jesprit
+ST Kovatrel
+ST Bassimbo
 
 GK Whitlam
 DF Corvane

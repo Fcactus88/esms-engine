@@ -5,17 +5,24 @@
 // It follows the original step by step: the order of the random draws and of the phrases is part of the result.
 // Functions keep their original name (in camelCase) so both can be compared.
 import { Random } from './random.ts';
-import { dribblingOf, num, setPiecesOf, splitPos, TACTICS, type Instruction, type Side, type Lineup, type Condition, type Config, type PlayerRecord, type Multipliers, type Order } from './data.ts';
-import { toInt, divide, ext, atMost, multiply, subtract, add, type Ext } from './ext.ts';
+import { dribblingOf, headingOf, num, parsePosition, setPiecesOf, skillUnit, splitPos, strength, TACTICS, type Instruction, type Side, type Lineup, type Condition, type Config, type PlayerRecord, type Multipliers, type Order } from './data.ts';
+import { toInt, divide, ext, atMost, multiply, multiplyH, subtract, add, addH, doubtful, type Ext } from './ext.ts';
+import { validateHalfTime, type HalfTime, type HalfTimeChanges, type HalfTimeTeam } from './halftime.ts';
 import { phrase, type Phrases } from './phrases.ts';
 
 export type TeamInput = { roster: PlayerRecord[]; lineup: Lineup };
+/** Strictness from 1 to 20; with 10, fouls and cards are the usual ones. */
+export type Referee = { name: string; strictness: number };
 export type MatchInput = {
   config: Config; tactics: Multipliers; phrases: Phrases;
   home: TeamInput; away: TeamInput;
   seed: number; neutral?: boolean;
   /** Extra time and penalties if the match is drawn. */
   extraTime?: boolean;
+  /** Only with Referees. */
+  referee?: Referee;
+  /** What each team changes at half-time, home and away. The rest must be the same as in playFirstHalf. Needs Half_Time. */
+  halfTime?: [HalfTimeChanges | undefined, HalfTimeChanges | undefined];
   date?: Date;
 };
 
@@ -25,6 +32,8 @@ export type MatchEvent = {
   minute: number; type: EventType; team: 0 | 1; player?: string; other?: string; detail?: string; score: [number, number];
   /** Where the attack came from, seen by the attacking team. Only with Zones. */
   zone?: Side;
+  /** A header. Only with Heading. */
+  header?: true;
 };
 export type PlayerStats = {
   name: string; pos: string; played: number; asSub: number; minutes: number; manOfTheMatch: number; saves: number; conceded: number;
@@ -33,6 +42,8 @@ export type PlayerStats = {
   kab: number; tab: number; pab: number; sab: number; fitness: number;
   /** Only with Dribbling and Set_Pieces. */
   dribbles?: number; dribblesWon?: number; dab?: number; spab?: number;
+  /** Only with Heading: headed shots, headed goals and duels won in the air, at either end. */
+  headers?: number; headedGoals?: number; headersWon?: number; hab?: number;
 };
 export type TeamResult = {
   code: string; name: string; goals: number; halfTimeGoals: number; attempts: number; shotsOffTarget: number; shotsOnTarget: number;
@@ -62,6 +73,7 @@ type Player = {
   subgames: number; warned: number; mom: number; stAb: number; tkAb: number; psAb: number; shAb: number;
   age: number; likes: string; side: Side; instruction?: Instruction; dr: number; sp: number;
   dribbles: number; dribblesWon: number; deliveries: number; drAb: number; spAb: number;
+  he: number; headers: number; headedGoals: number; headersWon: number; hdAb: number;
   goalmin: number[]; goalpen: boolean[]; ogmin: number[]; yelmin: number; redmin: number; injmin: number;
 };
 type Counts = Record<string, number>;
@@ -73,6 +85,8 @@ type Team = {
   passes: number; tackles: number; substitutions: number; finalfouls: number; posMin: number;
   red: Counts; yel: Counts; inj: Counts; rednum: number; yelnum: number; injnum: number;
   cornerTaker: number; freeKickTaker: number; marker: number; target: string; markTold: boolean; zones: number[];
+  /** How aggressively they play: 0 is usual, -0.2 a fifth less. Only with Pressing. */
+  press: number;
   /** Orders by type: SUB, TACTIC, CHANGEPOS, CHANGEAGG */
   cond: Cond[][];
 };
@@ -92,8 +106,14 @@ const emptyCounts = (): Counts => ({ GK: 0, DF: 0, DM: 0, MF: 0, AM: 0, WB: 0, S
 const hundredths: Ext[] = [];
 /** cut_float: truncates to two decimals. */
 function cutFloat(x: number): Ext {
-  const n = toInt(multiply(ext(x), HUNDRED));
+  const n = doubtful(x * 100) ? toInt(multiply(ext(x), HUNDRED)) : Math.trunc(x * 100);
   return (hundredths[n] ??= divide(ext(n), HUNDRED));
+}
+
+/** cutFloat(multiply(ext(x), ext(y)).h) */
+function cutProduct(x: number, y: number): Ext {
+  const v = x * y * 100;
+  return doubtful(v) ? cutFloat(multiply(ext(x), ext(y)).h) : (hundredths[Math.trunc(v)] ??= divide(ext(Math.trunc(v)), HUNDRED));
 }
 
 /** 0.996 to the power of n by repeated multiplication, like the original's library. */
@@ -110,6 +130,7 @@ function emptyPlayer(): Player {
     minutes: 0, shots: 0, shotsOn: 0, shotsOff: 0, goals: 0, saves: 0, assists: 0, tackles: 0, keypasses: 0, fouls: 0, redcards: 0,
     yellowcards: 0, conceded: 0, owngoals: 0, injured: 0, subgames: 0, warned: 0, mom: 0, stAb: 0, tkAb: 0, psAb: 0, shAb: 0,
     age: 0, likes: 'LCR', side: 'C', dr: 1, sp: 1, dribbles: 0, dribblesWon: 0, deliveries: 0, drAb: 0, spAb: 0,
+    he: 1, headers: 0, headedGoals: 0, headersWon: 0, hdAb: 0,
     goalmin: [], goalpen: [], ogmin: [], yelmin: 0, redmin: 0, injmin: 0,
   };
 }
@@ -121,13 +142,36 @@ function emptyPlayer(): Player {
 const SPREAD: Record<Side, number[]> = { L: [0.75, 0.25, 0], C: [0.2, 0.6, 0.2], R: [0, 0.25, 0.75] };
 const INSIDE: Record<Side, number[]> = { L: [0.45, 0.55, 0], C: [0.1, 0.8, 0.1], R: [0, 0.55, 0.45] };
 const WIDE: Record<Side, number[]> = { L: [0.9, 0.1, 0], C: [0.35, 0.3, 0.35], R: [0, 0.1, 0.9] };
-const spread = (j: Player) => (j.instruction === 'IN' ? INSIDE : j.instruction === 'OUT' ? WIDE : SPREAD)[j.side];
 /** Tuned so that goals, shots and tackles stay as in ESMS+ (see the balance test). */
 const ZONE_BASE = 0.97, COVER = 0.8, PREDICTABLE = 1;
+/** Lines where players get in each other's way. */
+const LINE_OF: Record<string, number> = { DF: 0, DM: 1, MF: 1, AM: 1, FW: 2 };
+/** Plays in the middle: a central player who does not go wide, or a wide one who comes inside. */
+const isCentral = (j: Player) => (j.side === 'C' ? j.instruction !== 'OUT' : j.instruction === 'IN');
+/** Set pieces of a good taker: the level moves the others away from here. */
+const TAKER = 16;
+/** How often a pass is a cross to be headed: from the wings, through the middle and, without Zones, on average. Also corners. Out of 10000. */
+const CROSS = { wing: 3000, centre: 700, any: 1600, corner: 7500 };
+/** Shooting that a header is worth when nobody has the edge in the air. */
+const HEADER = 13;
+/** Who goes up for a cross in open play, attacking and defending. */
+const JUMPS: Record<string, [number, number]> = { DF: [0.3, 4], DM: [0.7, 2], MF: [1.3, 1], AM: [2, 0.5], FW: [4, 0.3] };
+/** With Pressing: what a team as aggressive as usual has per player, how much more it cuts for each point above and how much more it tires in a minute. */
+const USUAL_AGGRESSION = 25, PRESSING = 1.1, PRESSING_TIRES = 0.0008;
 const ZONE_NAMES: Side[] = ['L', 'C', 'R'];
 const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
+/** A factor moved away from 1 (or towards it) as many times as the level says. */
+const scaled = (factor: number, k: number) => (k === 1 ? factor : Math.max(0, 1 - (1 - factor) * k));
 
-export function playMatch(input: MatchInput): MatchResult {
+/** Plays the whole match. */
+export const playMatch = (input: MatchInput): MatchResult => simulate(input, false) as MatchResult;
+/**
+ * Plays only up to half-time. The match goes on with playMatch, with the same data and seed and the changes in `halfTime`:
+ * it plays the same first half again and then the second one. Needs Half_Time.
+ */
+export const playFirstHalf = (input: Omit<MatchInput, 'halfTime'>): HalfTime => simulate(input, true) as HalfTime;
+
+function simulate(input: MatchInput, firstHalf: boolean): MatchResult | HalfTime {
   const { config, phrases } = input;
   const rng = new Random(input.seed), random = (n: number) => rng.random(n), randomp = (n: number) => rng.randomp(n);
   const N = 11 + num(config, 'Bench_Size', 5), numSubs = num(config, 'Num_Substitutions', 3);
@@ -139,16 +183,40 @@ export function playMatch(input: MatchInput): MatchResult {
     minFw: num(config, 'Min_FW'), maxFw: num(config, 'Max_FW', 10), maxDm: num(config, 'Max_DM', 10), maxAm: num(config, 'Max_AM', 10),
   };
 
-  const zonesOn = num(config, 'Zones') !== 0, setPiecesOn = num(config, 'Set_Pieces') !== 0, dribblingOn = num(config, 'Dribbling') !== 0;
-  const ageOn = num(config, 'Age') !== 0, instructionsOn = num(config, 'Instructions') !== 0, sideFactor = num(config, 'Side_Factor', 75) / 100;
+  /** Skills are used in points of ESMS+, whatever the scale of the roster. */
+  const unit = skillUnit(config);
+  if ((firstHalf || input.halfTime) && !num(config, 'Half_Time')) throw new Error('Half_Time is off');
+  const pressingOn = num(config, 'Pressing') !== 0, pressingK = strength(config, 'Pressing_Level');
+  const zonesOn = num(config, 'Zones') !== 0, setPiecesOn = num(config, 'Set_Pieces') !== 0, dribblingOn = num(config, 'Dribbling') !== 0, headingOn = num(config, 'Heading') !== 0;
+  const ageOn = num(config, 'Age') !== 0, instructionsOn = num(config, 'Instructions') !== 0;
+  const sideFactor = scaled(num(config, 'Side_Factor', 75) / 100, strength(config, 'Side_Level')), tiring = 0.0002 * strength(config, 'Age_Level');
+  const setPieceK = strength(config, 'Set_Pieces_Level'), dribblingK = strength(config, 'Dribbling_Level'), instructionK = strength(config, 'Instructions_Level'), headingK = strength(config, 'Heading_Level');
+  /** Set pieces as they count at this level: further from an average taker, or closer. */
+  const setPiece = (j: Player) => (setPieceK === 1 ? j.sp : TAKER + (j.sp - TAKER) * setPieceK);
+  /** IN and OUT move the player as much as the level says. */
+  const spread = (j: Player) => {
+    const usual = SPREAD[j.side], moved = j.instruction === 'IN' ? INSIDE[j.side] : j.instruction === 'OUT' ? WIDE[j.side] : usual;
+    return moved === usual || instructionK === 1 ? moved : usual.map((x, z) => clamp(x + (moved[z] - x) * instructionK, 0, 1));
+  };
+  /** What each central player loses for every one beyond the second in their line. Without Zones there is no centre. */
+  const crowdLoss = zonesOn && num(config, 'Crowding') !== 0 ? (num(config, 'Crowding_Loss', 3) / 100) * strength(config, 'Crowding_Level') : 0;
+  const referee = num(config, 'Referees') !== 0 ? input.referee : undefined, strictness = (clamp(referee?.strictness ?? 10, 1, 20) - 10) * strength(config, 'Referees_Level');
+  /** A strict referee whistles a bit more and books a lot more. */
+  const whistle = 1 + strictness * 0.015, severity = Math.max(0.05, 1 + strictness * 0.06);
   /** The attack being played: its zone and how much easier (< 1) or harder it is to cut. */
   let attack: { zone: number; cut: number } | undefined;
+  /** The shot being played is a header. */
+  let headed = false;
 
   const comm: string[] = [], events: MatchEvent[] = [], warnings: string[] = [];
   const out = (s: string) => { comm.push(s); };
   const team = [buildTeam(input.home), buildTeam(input.away)];
   const tact: number[][][] = [[], []];
   const ar: Ext[] = [];
+  /** The same running totals, worked out with doubles. */
+  const near = new Float64Array(26);
+  /** Aggression of each team, by sum of its players and team value: it hardly ever changes. */
+  const aggressions = new Map<number, number>();
   let minute = 0, strMin = '', halft = 0, stadium = '';
 
   function buildTeam(e: TeamInput): Team {
@@ -159,8 +227,8 @@ export function playMatch(input: MatchInput): MatchResult {
       let fatigue = fitnessOn ? divide(ext(f.fit), HUNDRED).h : 1;
       if (a.tactic === 'T') fatigue = multiply(ext(fatigue), tFactor).h;
       player.push({
-        ...emptyPlayer(), pos: s.pos, name: s.name, st: f.st, tk: f.tk, ps: f.ps, sh: f.sh, ag: f.ag, gls: f.gls, fitness: f.fit,
-        age: f.age, likes: f.side ?? 'LCR', side: s.side ?? 'C', instruction: s.instruction, dr: dribblingOf(f), sp: setPiecesOf(f),
+        ...emptyPlayer(), pos: s.pos, name: s.name, st: f.st / unit, tk: f.tk / unit, ps: f.ps / unit, sh: f.sh / unit, ag: f.ag, gls: f.gls, fitness: f.fit,
+        age: f.age, likes: f.side ?? 'LCR', side: s.side ?? 'C', instruction: s.instruction, dr: dribblingOf(f) / unit, sp: setPiecesOf(f) / unit, he: headingOf(f) / unit,
         active: player.length <= 11 ? 1 : 3, fatigue,
       });
     }
@@ -184,7 +252,7 @@ export function playMatch(input: MatchInput): MatchResult {
       score: 0, htscore: 0, shotsOn: 0, shotsOff: 0, corners: 0, yelcards: 0, redcards: 0, injuries: 0, passes: 0, tackles: 0,
       substitutions: 0, finalfouls: 0, posMin: 0, red: emptyCounts(), yel: emptyCounts(), inj: emptyCounts(), rednum: 0, yelnum: 0, injnum: 0, cond,
       cornerTaker: a.players.findIndex(j => j.name === a.cornerTaker) + 1, freeKickTaker: a.players.findIndex(j => j.name === a.freeKickTaker) + 1,
-      marker: a.players.findIndex(j => j.name === a.marking?.marker) + 1, target: a.marking?.target ?? '', markTold: false, zones: [0, 0, 0],
+      marker: a.players.findIndex(j => j.name === a.marking?.marker) + 1, target: a.marking?.target ?? '', markTold: false, zones: [0, 0, 0], press: 0,
     };
   }
 
@@ -204,7 +272,7 @@ export function playMatch(input: MatchInput): MatchResult {
     if (!w.length) return line;
     const b = 1 - a;
     const val: Record<string, string> = {
-      t1: team[a].fullname, t2: team[b].fullname, venue: stadium, ref: REF, m1: team[a].manager, m2: team[b].manager, g1: gk(a).name, g2: gk(b).name,
+      t1: team[a].fullname, t2: team[b].fullname, venue: stadium, ref: referee?.name ?? REF, m1: team[a].manager, m2: team[b].manager, g1: gk(a).name, g2: gk(b).name,
     };
     let r = '';
     w.forEach((x, i) => {
@@ -225,6 +293,7 @@ export function playMatch(input: MatchInput): MatchResult {
     if (other) s.other = other;
     if (detail) s.detail = detail;
     if (attack && zonesOn && ['goal', 'disallowed-goal', 'chance', 'tackled'].includes(type)) s.zone = ZONE_NAMES[attack.zone];
+    if (headed) s.header = true;
     events.push(s);
   }
 
@@ -235,28 +304,30 @@ export function playMatch(input: MatchInput): MatchResult {
   }
 
   /**
-   * OFF and DEF: a quarter of what the player does at one end is given up for the other, where it is worth what they are worth.
+   * OFF and DEF: a quarter (at the usual level) of what the player does at one end is given up for the other, where it is worth what they are worth.
    * It pays with a full-back who passes well, and not with one who does not.
    */
   function instructed(j: Player) {
-    const pass = j.psC.h, shot = j.shC.h, tackling = j.tkC.h;
+    const pass = j.psC.h, shot = j.shC.h, tackling = j.tkC.h, part = 0.25 * instructionK;
     if (j.instruction === 'OFF') {
-      const given = tackling / 4;
+      const given = tackling * part;
       j.tkC = cutFloat(tackling - given);
       j.psC = cutFloat(pass + (given * j.ps) / 10);
       j.shC = cutFloat(shot + (given * j.sh) / 10);
     } else if (j.instruction === 'DEF') {
-      j.tkC = cutFloat(tackling + (((2 * pass + shot) / 12) * j.tk) / 11);
-      j.psC = cutFloat(pass * 0.75);
-      j.shC = cutFloat(shot * 0.75);
+      j.tkC = cutFloat(tackling + (((2 * pass + shot) / (3 / part)) * j.tk) / 11);
+      j.psC = cutFloat(pass * (1 - part));
+      j.shC = cutFloat(shot * (1 - part));
     }
   }
-  /** What playing out of side and man marking do to a contribution; undefined if nothing applies. */
-  function adjustment(a: number, b: number, marked: (Mark | undefined)[]): number[] | undefined {
+  /** What playing out of side, crowding the middle and man marking do to a contribution; undefined if nothing applies. */
+  function adjustment(a: number, b: number, marked: (Mark | undefined)[], central: number[]): number[] | undefined {
     const j = team[a].player[b];
     let f: number[] | undefined;
     const by = (...k: number[]) => { f = (f ?? [1, 1, 1]).map((x, i) => x * k[i]); };
     if (zonesOn && !j.likes.includes(j.side)) by(sideFactor, sideFactor, sideFactor);
+    const crowd = central[LINE_OF[j.pos]] - 2;
+    if (crowd > 0 && isCentral(j)) { const k = Math.max(0.5, 1 - crowdLoss * crowd); by(k, k, k); }
     if (!instructionsOn) return f;
     const mine = marked[a], theirs = marked[1 - a];
     if (mine?.marker === b) by(mine.cost, mine.cost, mine.cost);
@@ -269,15 +340,15 @@ export function playMatch(input: MatchInput): MatchResult {
     const t = team[a], r = team[1 - a], m = t.player[t.marker];
     if (!instructionsOn || !t.marker || m.active !== 1 || !['DF', 'DM', 'MF'].includes(m.pos)) return undefined;
     const target = r.player.findIndex(j => j.name === t.target && j.active === 1 && ['MF', 'AM', 'FW'].includes(j.pos));
-    if (target < 1 || minute < 5) return { marker: t.marker, target: 0, cost: 0.9, effect: 0 };
+    if (target < 1 || minute < 5) return { marker: t.marker, target: 0, cost: scaled(0.9, instructionK), effect: 0 };
     const j = r.player[target], x = ZONE_NAMES.indexOf(m.side), y = 2 - ZONE_NAMES.indexOf(j.side);
     if (!t.markTold) {
       t.markTold = true;
       say(a, 'MARKING', strMin, t.name, m.name, j.name);
       addEvent('marking', a, m.name, j.name);
     }
-    const effect = clamp(0.45 + (m.tk * m.fatigue - Math.max(j.ps, j.sh) * j.fatigue) * 0.015, 0.15, 0.7);
-    return { marker: t.marker, target, cost: x === y ? 0.78 : 0.68, effect };
+    const effect = Math.min(0.95, clamp(0.45 + (m.tk * m.fatigue - Math.max(j.ps, j.sh) * j.fatigue) * 0.015, 0.15, 0.7) * instructionK);
+    return { marker: t.marker, target, cost: scaled(x === y ? 0.78 : 0.68, instructionK), effect };
   }
 
   /** Attack and defence of a team in each zone. */
@@ -309,7 +380,8 @@ export function playMatch(input: MatchInput): MatchResult {
   const takesPart = (j: Player) => 0.3 + 2.1 * spread(j)[attack!.zone];
   /** For the defending team the zone is the opposite one. */
   const defends = (j: Player) => 0.3 + 2.1 * spread(j)[2 - attack!.zone];
-  const share = (j: Player, c: 'shC' | 'psC' | 'tkC') => ext(c === 'tkC' ? defends(j) : takesPart(j));
+  const partOf = (j: Player, c: 'shC' | 'psC' | 'tkC') => (c === 'tkC' ? defends(j) : takesPart(j));
+  const share = (j: Player, c: 'shC' | 'psC' | 'tkC') => ext(partOf(j, c));
 
   function updatePlayerStats() {
     const marks = instructionsOn ? [marking(0), marking(1)] : [];
@@ -317,7 +389,13 @@ export function playMatch(input: MatchInput): MatchResult {
       const t = team[a];
       let ag = 0;
       for (let i = 1; i <= N; i++) if (t.player[i].active === 1) ag += t.player[i].ag;
-      t.aggression = Math.trunc(add(multiply(ext(ag), ext(0.75)), multiply(multiply(ext(0.025), ext(t.teamagg)), ext(ag))).h);
+      const key = ag * 1000 + t.teamagg;
+      let aggression = aggressions.get(key);
+      if (aggression === undefined) aggressions.set(key, aggression = Math.trunc(add(multiply(ext(ag), ext(0.75)), multiply(multiply(ext(0.025), ext(t.teamagg)), ext(ag))).h));
+      t.aggression = aggression;
+      if (pressingOn) t.press = clamp(aggression / (USUAL_AGGRESSION * t.player.reduce((n, j) => n + (j.active === 1 ? 1 : 0), 0) || 1) - 1, -1, 1.5) * pressingK;
+      const central = [0, 0, 0];
+      if (crowdLoss) for (let b = 2; b <= N; b++) if (t.player[b].active === 1 && b !== t.currentGk && isCentral(t.player[b])) central[LINE_OF[t.player[b].pos]]++;
       let tk = 0, ps = 0, sh = 0;
       for (let b = 1; b <= N; b++) {
         const j = t.player[b];
@@ -327,17 +405,17 @@ export function playMatch(input: MatchInput): MatchResult {
         }
         if (t.currentGk === b) j.stC = t.tactic === 'T' ? multiply(ext(j.st), tFactor) : ext(j.st);
         else {
-          const line = tact[a][ROW[j.pos]], x = line && adjustment(a, b, marks), m = x ? line.map((y, i) => y * x[i]) : line, f = ext(j.fatigue);
+          const line = tact[a][ROW[j.pos]], x = line && adjustment(a, b, marks, central), m = x ? line.map((y, i) => y * x[i]) : line;
           if (m) {
-            j.tkC = cutFloat(multiply(ext(m[0] * j.tk), f).h);
-            j.psC = cutFloat(multiply(ext(m[1] * j.ps), f).h);
-            j.shC = cutFloat(multiply(ext(m[2] * j.sh), f).h);
+            j.tkC = cutProduct(m[0] * j.tk, j.fatigue);
+            j.psC = cutProduct(m[1] * j.ps, j.fatigue);
+            j.shC = cutProduct(m[2] * j.sh, j.fatigue);
             if (instructionsOn && j.instruction) instructed(j);
           }
         }
-        tk = add(ext(tk), j.tkC).h;
-        ps = add(ext(ps), j.psC).h;
-        sh = add(ext(sh), j.shC).h;
+        tk = addH(tk, j.tkC);
+        ps = addH(ps, j.psC);
+        sh = addH(sh, j.shC);
       }
       t.tackling = tk; t.passing = ps; t.shooting = sh;
     }
@@ -346,10 +424,13 @@ export function playMatch(input: MatchInput): MatchResult {
   }
 
   function shotprobCalculate(a: number) {
-    const t = team[a];
+    const t = team[a], bonus = a === 0 ? homeBonus : 0;
+    // Only its integer part is used.
+    const y = (t.shooting / 3.1 + (t.passing * 2) / 3.1) / (team[1 - a].tackling + 1), w = 1.65 * (t.aggression / 50 + 800 * y * y) + 250 + bonus;
+    if (!doubtful(w)) { t.shotProb = Math.min(w, maxChance); return; }
     const x = ext(divide(add(multiply(ext(1 / 3.1), ext(t.shooting)), multiply(ext(2 / 3.1), ext(t.passing))), add(ext(team[1 - a].tackling), ONE)).h);
     let v = multiply(ext(1.65), add(ext(t.aggression / 50), multiply(ext(800), multiply(x, x)))).h + 250;
-    if (a === 0) v += homeBonus;
+    if (bonus) v += bonus;
     t.shotProb = Math.min(v, maxChance);
   }
 
@@ -357,9 +438,10 @@ export function playMatch(input: MatchInput): MatchResult {
     for (const t of team) for (let b = 2; b <= N; b++) {
       const j = t.player[b];
       if (j.active !== 1) continue;
-      j.fatigue = Math.min(1, multiply(ext(j.fatigue), factor).h);
+      j.fatigue = Math.min(1, multiplyH(j.fatigue, factor));
       // From 30 on, each year tires a little more.
-      if (ageOn && factor === MINUTE && j.age > 29) j.fatigue *= 1 - 0.0002 * Math.min(10, j.age - 29);
+      if (ageOn && factor === MINUTE && j.age > 29) j.fatigue *= 1 - tiring * Math.min(10, j.age - 29);
+      if (pressingOn && factor === MINUTE) j.fatigue = Math.min(1, j.fatigue * (1 - PRESSING_TIRES * t.press));
     }
   }
 
@@ -384,8 +466,30 @@ export function playMatch(input: MatchInput): MatchResult {
     return 1;
   }
 
+  /**
+   * Draws from the running totals. `total` is the size of the draw and `exact` fills `ar` and returns it, for the doubtful cases;
+   * otherwise the totals in `near` decide the same.
+   */
+  function draw(a: number, total: number, exact: () => number): number {
+    const sure = !doubtful(total), value = random(sure ? Math.trunc(total) : exact());
+    if (sure) {
+      let k = 2;
+      while (k <= N && near[k] < value - 1e-6) k++;
+      if (k <= N && near[k] > value + 1e-6) return k;
+      exact();
+    }
+    return pick(a, 2, value);
+  }
+
   /** who_shot, who_assisted and who_tackled. For tackles the original accumulates in double precision. */
   function drawPlayer(a: number, c: 'shC' | 'psC' | 'tkC'): number {
+    const js = team[a].player, zoned = attack !== undefined && zonesOn;
+    let sum = 0;
+    for (let k = 2; k <= N; k++) near[k] = sum += js[k][c].h * 10 * (zoned ? partOf(js[k], c) : 1);
+    const total = zoned ? Math.max(1.5, sum) : c === 'shC' ? sum + 1 : (c === 'psC' ? team[a].passing : team[a].tackling) * 10;
+    return draw(a, total, () => fillPlayers(a, c));
+  }
+  function fillPlayers(a: number, c: 'shC' | 'psC' | 'tkC'): number {
     let temp = ZERO;
     for (let k = 2; k <= N; k++) {
       const j = team[a].player[k];
@@ -393,14 +497,23 @@ export function playMatch(input: MatchInput): MatchResult {
       if (c === 'tkC') temp = ext(temp.h);
       ar[k] = temp;
     }
-    if (attack && zonesOn) return pick(a, 2, random(Math.max(1, toInt(temp))));
+    if (attack && zonesOn) return Math.max(1, toInt(temp));
     const total = c === 'shC' ? add(temp, ONE) : multiply(ext(c === 'psC' ? team[a].passing : team[a].tackling), TEN);
-    return pick(a, 2, random(toInt(total)));
+    return toInt(total);
   }
   const whoShot = (a: number) => drawPlayer(a, 'shC'), whoAssisted = (a: number) => drawPlayer(a, 'psC'), whoTackled = (a: number) => drawPlayer(a, 'tkC');
 
   /** who_shot_b, who_assisted_b and who_tackled_b */
   function drawPlayerB(a: number, c: 'shC' | 'psC' | 'tkC', h: 'sh' | 'ps' | 'tk', weight: Ext): number {
+    const js = team[a].player, zoned = attack !== undefined && zonesOn;
+    let sum = 0;
+    for (let k = 2; k <= N; k++) {
+      const j = js[k];
+      near[k] = j.active !== 1 || j.pos === 'GK' ? -1 : (sum += (j[c].h * weight.h + j[h]) * (zoned ? partOf(j, c) : 1));
+    }
+    return draw(a, sum + 1, () => fillPlayersB(a, c, h, weight));
+  }
+  function fillPlayersB(a: number, c: 'shC' | 'psC' | 'tkC', h: 'sh' | 'ps' | 'tk', weight: Ext): number {
     let temp = ZERO;
     for (let k = 2; k <= N; k++) {
       const j = team[a].player[k];
@@ -410,7 +523,7 @@ export function playMatch(input: MatchInput): MatchResult {
       if (c === 'tkC') temp = ext(temp.h);
       ar[k] = temp;
     }
-    return pick(a, 2, random(toInt(add(temp, ONE))));
+    return toInt(add(temp, ONE));
   }
   const P25 = ext(2.5), P24 = ext(2.4);
   function whoShotB(a: number) {
@@ -438,13 +551,14 @@ export function playMatch(input: MatchInput): MatchResult {
     return attack ? Math.trunc(x.h * attack.cut) : toInt(x);
   }
   function tackleShot(a: number): boolean {
-    if (!randomp(cutChance(a, 3700))) return false;
+    const press = team[1 - a].press;
+    if (!randomp(press ? Math.trunc(cutChance(a, 3700) * (1 + PRESSING * press)) : cutChance(a, 3700))) return false;
     team[1 - a].tackles++;
     return true;
   }
-  function ifOntarget(a: number, b: number): boolean {
+  function ifOntarget(a: number, b: number, skill = team[a].player[b].sh): boolean {
     const j = team[a].player[b];
-    return randomp(toInt(add(multiply(ext(5350 + j.sh * 50), ext(j.fatigue)), ONE)));
+    return randomp(toInt(add(multiply(ext(5350 + skill * 50), ext(j.fatigue)), ONE)));
   }
   function ifGoal(a: number, b: number, skill = team[a].player[b].sh): boolean {
     const j = team[a].player[b];
@@ -457,9 +571,10 @@ export function playMatch(input: MatchInput): MatchResult {
     if (!randomp(Math.trunc(t.shotProb))) return;
     if (!randomp(8)) {
       if (zonesOn) openAttack(a);
-      else if (dribblingOn) attack = { zone: 1, cut: 1 };
+      else if (dribblingOn || headingOn) attack = { zone: 1, cut: 1 };
       formulaB(a);
       attack = undefined;
+      headed = false;
       return;
     }
     const s = r.player[whoTackled(1 - a)];
@@ -479,15 +594,23 @@ export function playMatch(input: MatchInput): MatchResult {
     const assisted = randomp(7250) && whoAssisted(a) !== s0;
     // A dribble is played by the players who are named, unlike the rest of the chance.
     const dribble = dribblingOn && !assisted && randomp(Math.trunc(clamp(2500 + team[a].player[s0].dr * 500, 2500, 9500))) ? takeOn(a, s0) : undefined;
+    const air = headingOn && assisted && randomp(!zonesOn ? CROSS.any : attack!.zone === 1 ? CROSS.centre : CROSS.wing) ? goUp(a) : undefined;
+    if (air) attack!.cut *= clamp(1 - air.edge * 0.03, 0.5, 1.5);
     const tackled = tackleShot(a);
-    const ontarget = !tackled && ifOntarget(a, s0), goal = ontarget && ifGoal(a, s0, t.player[s0].sh + (dribble ? (dribble.won ? 4 : -4) : 0));
+    const ontarget = !tackled && (air ? ifOntarget(a, air.shooter, t.player[air.shooter].he) : ifOntarget(a, s0)), goal = ontarget && (air ? ifGoal(a, air.shooter, HEADER + air.edge) : ifGoal(a, s0, t.player[s0].sh + (dribble ? (dribble.won ? 4 : -4) * dribblingK : 0)));
 
-    const shooter = dribble ? s0 : whoShotB(a), assister = whoAssistedB(a);
+    const shooter = air?.shooter ?? (dribble ? s0 : whoShotB(a)), assister = air?.passer ?? whoAssistedB(a);
     let gotPast = dribble ? dribble.rival : whoTackledB(1 - a);
     const tackler = whoTackledB(1 - a);
     const js = t.player[shooter], ja = t.player[assister], jr = r.player[gotPast];
     const isAssisted = assisted && assister !== shooter;
-    if (isAssisted) {
+    if (air) {
+      headed = true;
+      say(a, 'CROSS', strMin, t.name, ja.name, js.name);
+      gotPast = 0;
+      ja.keypasses++;
+      t.passes++;
+    } else if (isAssisted) {
       if (randomp(810)) say(a, 'GETS_PAST_ASS', strMin, t.name, ja.name, jr.name, js.name);
       else { say(a, 'ASSISTEDCHANCE', strMin, t.name, ja.name, js.name); gotPast = 0; }
       ja.keypasses++;
@@ -498,10 +621,11 @@ export function playMatch(input: MatchInput): MatchResult {
 
     if (tackled) {
       addEvent('tackled', a, js.name);
+      if (air) { clearHeader(a, air.rival); return; }
       tackle(a, 1, gotPast, dribble && !dribble.won ? dribble.rival : undefined);
       return;
     }
-    if (randomp(goal ? 900 : 350) && isAssisted) {
+    if (!air && randomp(goal ? 900 : 350) && isAssisted) {
       const keeper = gk(1 - a);
       say(a, 'ONE_ON_ONE', js.name, keeper.name);
       js.shots++;
@@ -526,9 +650,11 @@ export function playMatch(input: MatchInput): MatchResult {
       }
       return;
     }
-    say(a, 'SHOT', js.name);
+    say(a, air ? 'HEADER' : 'SHOT', js.name);
     js.shots++;
+    if (air) js.headers++;
     if (ontarget) {
+      if (air) js.headersWon++;
       t.shotsOn++; js.shotsOn++;
       if (goal) goalWork(a, shooter, isAssisted ? assister : 0);
       else save(a, 1, shooter);
@@ -538,11 +664,33 @@ export function playMatch(input: MatchInput): MatchResult {
   /** The attacker takes on a defender: dribbling against tackling. Getting past makes the attack harder to cut; failing, easier. */
   function takeOn(a: number, b: number): { rival: number; won: boolean } {
     const j = team[a].player[b], rival = whoTackledB(1 - a), r = team[1 - a].player[rival];
-    const won = randomp(Math.trunc(clamp(5300 + (j.dr * j.fatigue - r.tk * r.fatigue) * 500, 1200, 8800)));
+    const won = randomp(Math.trunc(clamp(5300 + (j.dr * j.fatigue - r.tk * r.fatigue) * 500 * dribblingK, 1200, 8800)));
     j.dribbles++;
     if (won) j.dribblesWon++;
-    attack!.cut *= won ? 0.35 : 1.6;
+    attack!.cut *= (won ? 0.35 : 1.6) ** dribblingK;
     return { rival, won };
+  }
+
+  /** A player in proportion to the weights. */
+  function drawBy(a: number, weight: (j: Player, k: number) => number): number {
+    const js = team[a].player, ws = js.map((j, k) => (k <= N && j.active === 1 && j.pos !== 'GK' ? weight(j, k) : 0));
+    let v = (random(10000) / 10000) * ws.reduce((x, y) => x + y, 0);
+    const k = ws.findIndex(w => w > 0 && (v -= w) < 0);
+    return k > 0 ? k : Math.max(1, ws.findLastIndex(w => w > 0));
+  }
+  /** A ball in the air: who sends it, who goes for it, who marks him and the edge of the attacker, in points of shooting. */
+  function goUp(a: number, taker?: number): { passer: number; shooter: number; rival: number; edge: number } {
+    const passer = taker ?? whoAssistedB(a), corner = taker !== undefined;
+    const by = (side: 0 | 1) => (j: Player, k: number) => (side === 0 && k === passer ? 0 : (j.he + 2) ** 2 * (corner ? 1 : JUMPS[j.pos]?.[side] ?? 1));
+    const shooter = drawBy(a, by(0)), rival = drawBy(1 - a, by(1)), j = team[a].player[shooter], r = team[1 - a].player[rival];
+    return { passer, shooter, rival, edge: (j.he * j.fatigue - r.he * r.fatigue) * 0.7 * headingK };
+  }
+  function clearHeader(a: number, rival: number) {
+    const j = team[1 - a].player[rival];
+    j.tackles++;
+    j.headersWon++;
+    say(a, 'HEADER_CLEARED', j.name);
+    if (randomp(1200)) corner(a);
   }
 
   /** Counts the goal. With assister 0 there is no assist. */
@@ -551,6 +699,7 @@ export function playMatch(input: MatchInput): MatchResult {
     t.score++;
     if (assister) t.player[assister].assists++;
     j.goals++;
+    if (headed) j.headedGoals++;
     j.goalmin.push(minute);
     j.goalpen.push(false);
     gk(1 - a).conceded++;
@@ -613,32 +762,34 @@ export function playMatch(input: MatchInput): MatchResult {
     const t = team[a], b = 1 - a;
     t.corners++;
     attack = undefined;
+    headed = false;
     const cnrTaker = setPiecesOn ? setPieceTaker(a, t.cornerTaker) : whoAssisted(a);
     if (!setPiecesOn) whoAssisted(a); // the original draws a second player and discards it
     say(a, 'CORNER');
     say(a, 'CORNER_TAKEN', t.player[cnrTaker].name);
-    const catchChance = toInt(subtract(add(multiply(gk(b).stC, ext(900)), ext(2250)), ext((setPiecesOn ? t.player[cnrTaker].sp : t.player[cnrTaker].ps) * 1150)));
+    const catchChance = toInt(subtract(add(multiply(gk(b).stC, ext(900)), ext(2250)), ext((setPiecesOn ? setPiece(t.player[cnrTaker]) : t.player[cnrTaker].ps) * 1150)));
     if (randomp(catchChance)) {
       say(a, 'CORNER_CAUGHT', gk(b).name);
       gk(b).saves++;
       return;
     }
     // A good delivery is harder to clear and easier to finish; a poor one, the opposite.
-    const delivery = setPiecesOn ? t.player[cnrTaker].sp - 15 : 0;
-    if (randomp(cutChance(a, setPiecesOn ? Math.trunc(4300 * clamp(1 - delivery * 0.05, 0.5, 1.4)) : 4300))) {
+    const delivery = setPiecesOn ? setPiece(t.player[cnrTaker]) - 15 : 0;
+    if (randomp(cutChance(a, setPiecesOn ? Math.trunc(4300 * clamp(1 - delivery * 0.05, 0.5 / Math.max(1, setPieceK), 1.4 * Math.max(1, setPieceK))) : 4300))) {
       const j = team[b].player[whoTackled(b)];
       say(a, 'CORNER_CLEARED', j.name);
       j.tackles++;
       team[b].tackles++;
       return;
     }
+    if (headingOn && randomp(CROSS.corner)) { cornerHeader(a, cnrTaker, delivery); return; }
     let temp = 0;
     for (let k = 2; k <= N; k++) {
       const j = t.player[k];
       if (k !== cnrTaker && j.active === 1 && j.pos !== 'GK') temp += (j.sh + 10) * 100;
       ar[k] = ext(temp);
     }
-    const shooter = pick(a, 2, random(temp)), js = t.player[shooter];
+    const shooter = pick(a, 2, random(Math.trunc(temp))), js = t.player[shooter];
     randomp(cutChance(a, 2640)); // uses up the draw, but a corner shot is never cut
     say(a, 'CORNER_SHOT', js.name);
     t.player[cnrTaker].deliveries++;
@@ -650,6 +801,23 @@ export function playMatch(input: MatchInput): MatchResult {
     } else offtarget(a, shooter, 2);
   }
 
+  function cornerHeader(a: number, taker: number, delivery: number) {
+    const t = team[a], { shooter, rival, edge } = goUp(a, taker), js = t.player[shooter];
+    // A defender who is clearly better in the air gets there first.
+    if (randomp(Math.trunc(clamp(-edge * 250, 0, 4000)))) { clearHeader(a, rival); return; }
+    headed = true;
+    say(a, 'HEADER', js.name);
+    t.player[taker].deliveries++;
+    js.shots++;
+    js.headers++;
+    if (ifOntarget(a, shooter, js.he)) {
+      t.shotsOn++; js.shotsOn++; js.headersWon++;
+      if (ifGoal(a, shooter, HEADER + edge + delivery * 0.8)) goalWork(a, shooter, taker);
+      else save(a, 2, shooter);
+    } else offtarget(a, shooter, 2);
+    headed = false;
+  }
+
   /** The chosen taker if still on the pitch; otherwise, the best outfield player left. */
   function setPieceTaker(a: number, chosen: number): number {
     const js = team[a].player;
@@ -659,13 +827,13 @@ export function playMatch(input: MatchInput): MatchResult {
     return best || 1;
   }
 
-  const penaltySkill = (j: Player) => (setPiecesOn ? (j.sh + j.sp) / 2 : j.sh);
+  const penaltySkill = (j: Player) => (setPiecesOn ? (j.sh + setPiece(j)) / 2 : j.sh);
 
   // ---------- Fouls and cards ----------
 
   function ifFoul(a: number) {
     const t = team[a], b = 1 - a, r = team[b];
-    if (!randomp(Math.trunc((t.aggression * 13) / 16) + 100)) {
+    if (!randomp(Math.trunc((Math.trunc((t.aggression * 13) / 16) + 100) * whistle))) {
       if (randomp(t.aggression * 2)) t.finalfouls++;
       return;
     }
@@ -685,7 +853,7 @@ export function playMatch(input: MatchInput): MatchResult {
     }
     play = parseCom(play, b);
 
-    const red = randomp(85), yellow = !red && randomp(3600), warning = !red && !yellow && randomp(6350);
+    const red = randomp(Math.trunc(85 * severity)), yellow = !red && randomp(Math.trunc(3600 * severity)), warning = !red && !yellow && randomp(6350);
     const creditKeyPass = () => { ja.keypasses++; r.passes++; };
     /** Normal or serious foul: the play it stops is told first. */
     const withPlay = (ev: string) => {
@@ -861,7 +1029,7 @@ export function playMatch(input: MatchInput): MatchResult {
     if (ifOntarget(a, shooter)) {
       t.shotsOn++; js.shotsOn++;
       if (setPiecesOn) t.player[taker].deliveries++;
-      if (ifGoal(a, shooter, setPiecesOn ? (passed ? js.sh + (t.player[taker].sp - 15) * 0.8 : 14 + (js.sp - 15) * 1.4) : js.sh)) goalWork(a, shooter, passed ? taker : 0);
+      if (ifGoal(a, shooter, setPiecesOn ? (passed ? js.sh + (setPiece(t.player[taker]) - 15) * 0.8 : 14 + (setPiece(js) - 15) * 1.4) : js.sh)) goalWork(a, shooter, passed ? taker : 0);
       else save(a, 2, shooter);
     } else offtarget(a, shooter, 2);
   }
@@ -995,6 +1163,7 @@ export function playMatch(input: MatchInput): MatchResult {
 
   function clearCondSettings() {
     for (const t of team) {
+      if (!t.rednum && !t.yelnum && !t.injnum) continue;
       for (const c of [t.red, t.yel, t.inj]) for (const k of POS8) c[k] = 0;
       t.rednum = t.yelnum = t.injnum = 0;
     }
@@ -1052,6 +1221,54 @@ export function playMatch(input: MatchInput): MatchResult {
     } else if (o.type === 'TACTIC') changeTactic(a, o.tactic);
     else if (o.type === 'CHANGEPOS') { if (splitPos(o.pos)[0] !== 'GK') changePosition(a, o.player, o.pos); }
     else t.teamagg = o.agg;
+  }
+
+  // ---------- Half-time ----------
+
+  function halfTimeTeam(a: number): HalfTimeTeam {
+    const t = team[a], total = team[0].posMin + team[1].posMin, home = Math.round((team[0].posMin * 100) / total);
+    return {
+      code: t.name, name: t.fullname, tactic: t.tactic, aggression: t.teamagg, substitutionsLeft: Math.max(0, numSubs - t.substitutions),
+      goals: t.score, attempts: t.shotsOn + t.shotsOff, shotsOnTarget: t.shotsOn, possession: a === 0 ? home : 100 - home, corners: t.corners, fouls: t.finalfouls, yellowCards: t.yelcards, redCards: t.redcards,
+      players: t.player.slice(1, N + 1).map(j => ({
+        name: j.name, pos: j.pos, side: j.side, status: j.active === 1 ? 'playing' : j.active === 3 ? 'bench' : 'off', fitness: Math.trunc(j.fatigue * 100),
+        goals: j.goals, yellowCards: j.yellowcards, redCards: j.redcards, injured: j.injured,
+      })),
+    };
+  }
+  function changeAtHalfTime(a: number, c: HalfTimeChanges) {
+    const problems = validateHalfTime(halfTimeTeam(a), c, config), t = team[a];
+    if (problems.length) throw new Error(`${t.name}: ${problems.join('. ')}`);
+    const find = (name: string) => t.player.findIndex((j, i) => i > 0 && j.name === name);
+    for (const s of c.substitutions ?? []) {
+      const js = t.player[find(s.playerOut)], je = t.player[find(s.playerIn)], place = s.pos === undefined ? undefined : parsePosition(s.pos);
+      js.active = 0;
+      je.active = je.subgames = 1;
+      je.pos = place?.pos ?? js.pos;
+      je.side = place?.side ?? js.side;
+      je.instruction = place ? place.instruction : js.instruction;
+      t.substitutions++;
+      say(a, 'SUB', strMin, t.name, je.name, js.name, je.pos);
+      addEvent('substitution', a, je.name, js.name, je.pos);
+    }
+    for (const x of c.positions ?? []) {
+      const j = t.player[find(x.player)], place = parsePosition(x.pos), moved = j.pos !== place.pos;
+      j.pos = place.pos;
+      j.side = place.side ?? j.side;
+      j.instruction = place.instruction;
+      if (!moved) continue;
+      say(a, 'CHANGEPOSITION', strMin, t.name, j.name, j.pos);
+      addEvent('position', a, j.name, undefined, j.pos);
+    }
+    t.currentGk = t.player.findIndex(j => j.active === 1 && j.pos === 'GK');
+    if (c.aggression !== undefined) t.teamagg = c.aggression;
+    if (c.cancelOrders) t.cond = [[], [], [], []];
+    if (c.tactic !== undefined && c.tactic !== t.tactic) {
+      t.tactic = c.tactic;
+      say(a, 'CHANGETACTIC', strMin, t.name, t.fullname, c.tactic);
+      addEvent('tactic', a, undefined, undefined, c.tactic);
+      setLoadedTactics();
+    }
   }
 
   // ---------- Extra time and penalties ----------
@@ -1130,6 +1347,7 @@ export function playMatch(input: MatchInput): MatchResult {
         j.tkAb = (v('AB_Ktk') - abs * j.tk) * j.tackles + ownGoalPoints + outfieldCards;
         if (dribblingOn) j.drAb = (v('AB_Dribble') - abs * j.dr) * j.dribblesWon + outfieldCards;
         if (setPiecesOn) j.spAb = (v('AB_Set') - abs * j.sp) * j.deliveries;
+        if (headingOn) j.hdAb = (v('AB_Header') - abs * j.he) * j.headersWon + outfieldCards;
         j.stAb = (v('AB_Sav') - abs * j.st) * j.saves + v('AB_Concede') * j.conceded + (j.pos === 'GK' ? cards : 0);
       }
       const share = (x: number) => {
@@ -1153,6 +1371,8 @@ export function playMatch(input: MatchInput): MatchResult {
           js[n].tkAb += v('AB_Clean_Sheet') - abs * js[n].tk;
         }
       }
+      // A point of the roster is a part of one of ESMS+, so it takes that much less to earn it.
+      if (unit !== 1) for (const j of js) for (const k of ['stAb', 'tkAb', 'psAb', 'shAb', 'drAb', 'spAb', 'hdAb'] as const) j[k] = Math.round(j[k] * unit);
     }
   }
 
@@ -1245,7 +1465,7 @@ export function playMatch(input: MatchInput): MatchResult {
       out(`\nName          Pos  St  Tk  Ps  Sh  Ag | Min Sav Ktk Kps Ass Sht Gls Yel Red KAb TAb PAb SAb\n${LINE}`);
       for (const j of t.player.slice(1, N + 1)) {
         const n3 = (...v: number[]) => v.map(x => p(x, 3)).join(' ');
-        out(`\n${pd(j.name, 13)} ${p(j.pos, 3)} ${n3(j.st, j.tk, j.ps, j.sh, j.ag)} | ${n3(j.minutes, j.saves, j.tackles, j.keypasses,
+        out(`\n${pd(j.name, 13)} ${p(j.pos, 3)} ${n3(...[j.st, j.tk, j.ps, j.sh].map(x => Math.round(x * unit)), j.ag)} | ${n3(j.minutes, j.saves, j.tackles, j.keypasses,
           j.assists, j.shots, j.goals, j.yellowcards, j.redcards, j.stAb, j.tkAb, j.psAb, j.shAb)}`);
       }
     }
@@ -1264,6 +1484,7 @@ export function playMatch(input: MatchInput): MatchResult {
         saves: j.saves, conceded: j.conceded, tackles: j.tackles, keyPasses: j.keypasses, shots: j.shots, shotsOnTarget: j.shotsOn,
         goals: j.goals, assists: j.assists, yellowCards: j.yellowcards, redCards: j.redcards, dp: j.yellowcards * dpY + j.redcards * dpR,
         ...(dribblingOn && { dribbles: j.dribbles, dribblesWon: j.dribblesWon, dab: j.drAb }), ...(setPiecesOn && { spab: j.spAb }),
+        ...(headingOn && { headers: j.headers, headedGoals: j.headedGoals, headersWon: j.headersWon, hab: j.hdAb }),
         injured: j.injured, kab: j.stAb, tab: j.tkAb, pab: j.psAb, sab: j.shAb,
         fitness: toInt(t.tactic === 'T' ? divide(multiply(ext(j.fatigue), ext(10000)), ext(ttactic)) : multiply(ext(j.fatigue), HUNDRED)),
       })),
@@ -1284,6 +1505,9 @@ export function playMatch(input: MatchInput): MatchResult {
       minute = 46;
       for (const t of team) t.htscore = t.score;
       increasePlayerFatigue(HALF_TIME);
+      if (firstHalf) return { teams: [halfTimeTeam(0), halfTimeTeam(1)], events, commentary: comm.join('') };
+      strMin = p(minute, 2);
+      input.halfTime?.forEach((c, a) => { if (c) changeAtHalfTime(a, c); });
     }
     strMin = p(minute, 2);
     posessionCount();

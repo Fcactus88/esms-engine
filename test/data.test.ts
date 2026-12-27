@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { DATA_DIR, en, es, num, parseConfig, parseLineup, parsePhrases, parseRoster, parseTactics, playMatch, summarize, updateRoster, validateLineup } from '../src/index.ts';
+import { DATA_DIR } from '../src/data-dir.ts';
+import { en, es, num, parseConfig, parseLineup, parsePhrases, parseRoster, parseTactics, playMatch, summarize, updateRoster, validateLineup } from '../src/index.ts';
 
 const read = (...f: string[]) => readFileSync(join(DATA_DIR, ...f), 'utf8').replaceAll('\r\n', '\n');
 const config = parseConfig(read('league.dat')), tactics = parseTactics(read('tactics.dat'));

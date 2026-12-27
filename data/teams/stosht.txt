@@ -2,16 +2,16 @@ sto
 P
 
 GK Haldrup
-DF:C Brackmoor
-DF:R Sorvane
-DF:L Okendru
-DM:C:DEF Felgrave
-MF:C Tavarelo
-MF:R Ruskelin
-MF:L Amstrave
-AM:C Cardemil
-FW:R:IN Yaresko
-FW:C Dunmarrow
+CB Brackmoor
+RB Sorvane
+LB Okendru
+CDM:DEF Felgrave
+CM Tavarelo
+RM Ruskelin
+LM Amstrave
+CAM Cardemil
+RW:IN Yaresko
+ST Dunmarrow
 
 GK Pintrell
 DF Voskarn

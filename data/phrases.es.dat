@@ -338,3 +338,11 @@
 [COMM_BOOKED] {\nAmonestados}
 
 [COMM_INJURED] {\nLesionados}
+[CROSS] {\nMin. %s :(%s) %s la cuelga al área para %s}
+[CROSS] {\nMin. %s :(%s) %s centra buscando la cabeza de %s}
+[CROSS] {\nMin. %s :(%s) %s la pone en el área y %s va arriba}
+[HEADER] {\n          ...  %s remata de cabeza}
+[HEADER] {\n          ...  %s se eleva sobre su marcador y cabecea}
+[HEADER] {\n          ...  %s se lanza en plancha, de cabeza}
+[HEADER_CLEARED] {\n          ...  %s gana por arriba y despeja}
+[HEADER_CLEARED] {\n          ...  %s salta más y la saca de cabeza}

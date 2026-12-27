@@ -2,7 +2,7 @@
 //
 // What Roster_Changer.exe does with option 11: counts down suspensions and injuries, adds the match and recovers fitness.
 import { Random } from './random.ts';
-import { num, type Config, type PlayerRecord } from './data.ts';
+import { num, skillUnit, strength, type Config, type PlayerRecord } from './data.ts';
 import type { PlayerStats } from './match.ts';
 
 export type PlayerChange = {
@@ -13,16 +13,26 @@ export type PlayerChange = {
 };
 
 /** A skill and its ability. */
-const ABILITIES = [['kab', 'st'], ['tab', 'tk'], ['pab', 'ps'], ['sab', 'sh'], ['dab', 'dr'], ['spab', 'sp']] as const;
+const ABILITIES = [['kab', 'st'], ['tab', 'tk'], ['pab', 'ps'], ['sab', 'sh'], ['dab', 'dr'], ['spab', 'sp'], ['hab', 'he']] as const;
 type Skill = (typeof ABILITIES)[number][1];
 
 /** Fitness recovery: [minimum fitness, amount subtracted from FitFactor]. */
 const RECOVERY = [[87, 0], [85, 1], [78, 2], [74, 3], [72, 4], [68, 5], [64, 6], [60, 7], [56, 8], [52, 9]];
 
-function rerate(j: PlayerRecord, changes: PlayerChange[]) {
+/** unit: see skillUnit. */
+function rerate(j: PlayerRecord, changes: PlayerChange[], unit: number) {
   for (const [ab, h] of ABILITIES) {
     let points = j[ab], skill = j[h];
     if (points === undefined || skill === undefined) continue;
+    if (unit !== 1) {
+      // Not in ESMS+: with smaller points several can come at once, and skills stay between 1 and the top.
+      const before = skill, top = 20 * unit;
+      while (points > 999 && skill < top) { points -= 999; skill++; }
+      while (points <= 0 && skill > 1) { points += 999; skill--; }
+      if (skill !== before) changes.push({ player: j.name, type: skill > before ? 'up' : 'down', detail: h });
+      j[ab] = Math.min(999, Math.max(1, points)); j[h] = skill;
+      continue;
+    }
     if (points > 999) { points -= 999; skill++; changes.push({ player: j.name, type: 'up', detail: h }); }
     if (points <= 0) { points += 999; skill--; changes.push({ player: j.name, type: 'down', detail: h }); }
     j[ab] = points; j[h] = skill;
@@ -33,7 +43,7 @@ function rerate(j: PlayerRecord, changes: PlayerChange[]) {
 export function updateRoster(roster: PlayerRecord[], match: PlayerStats[], config: Config, seed: number | Random): { roster: PlayerRecord[]; changes: PlayerChange[] } {
   const rng = typeof seed === 'number' ? new Random(seed) : seed;
   const margin = num(config, 'Suspension_margin', 10), factor = num(config, 'FitFactor', 25), changes: PlayerChange[] = [];
-  const js = roster.map(j => ({ ...j }));
+  const js = roster.map(j => ({ ...j })), unit = skillUnit(config);
 
   for (const j of js) for (const [k, type] of [['sus', 'back-from-suspension'], ['inj', 'back-from-injury']] as const) {
     if (j[k] === 1) changes.push({ player: j.name, type, detail: 0 });
@@ -50,9 +60,10 @@ export function updateRoster(roster: PlayerRecord[], match: PlayerStats[], confi
     // Not in ESMS+, and only for players who have them.
     if (j.dr !== undefined && e.dab !== undefined) j.dab = (j.dab ?? 300) + e.dab;
     if (j.sp !== undefined && e.spab !== undefined) j.spab = (j.spab ?? 300) + e.spab;
+    if (j.he !== undefined && e.hab !== undefined) j.hab = (j.hab ?? 300) + e.hab;
     j.fit = e.fitness;
     // With Rerate0_999 = 1: above 999 the skill goes up a point; at 0 or less it goes down. Only once per match.
-    rerate(j, changes);
+    rerate(j, changes, unit);
     // On crossing a multiple of the margin, as many matches of suspension as multiples reached.
     const total = Math.trunc((j.dp + e.dp) / margin);
     if (Math.trunc(j.dp / margin) < total) {
@@ -91,19 +102,19 @@ const learning = (age: number) => Math.min(1.5, Math.max(0.1, 1 - (age - 23) * 0
 export function trainRoster(roster: PlayerRecord[], training: Training, config: Config): { roster: PlayerRecord[]; changes: PlayerChange[] } {
   const js = roster.map(j => ({ ...j })), changes: PlayerChange[] = [];
   if (!num(config, 'Training')) return { roster: js, changes };
-  const points = num(config, 'Training_Points', 60), ageOn = num(config, 'Age') !== 0;
+  const points = num(config, 'Training_Points', 60), ageOn = num(config, 'Age') !== 0, fading = 8 * strength(config, 'Age_Level'), unit = skillUnit(config);
   for (const j of js) {
     const played = Math.min(90, Math.max(0, training.minutes[j.name] ?? 0)) / 90;
     for (const [ab, h] of ABILITIES) {
-      const skill = j[h];
-      if (skill === undefined) continue;
+      if (j[h] === undefined) continue;
+      const skill = j[h] / unit;
       let gain = 0;
       if (h === training.skill && j.inj === 0) gain = points * learning(j.age) * (0.2 + 0.8 * played) * Math.min(1.4, Math.max(0.1, (25 - skill) / 15));
       // Goalkeepers last three years longer.
-      else if (ageOn && skill > 1) gain = -8 * Math.max(0, j.age - (j.st > j.tk && j.st > j.ps && j.st > j.sh ? 34 : 31));
-      j[ab] = (j[ab] ?? 300) + Math.round(gain);
+      else if (ageOn && j[h] > 1) gain = -fading * Math.max(0, j.age - (j.st > j.tk && j.st > j.ps && j.st > j.sh ? 34 : 31));
+      j[ab] = (j[ab] ?? 300) + Math.round(gain * unit);
     }
-    rerate(j, changes);
+    rerate(j, changes, unit);
   }
   return { roster: js, changes };
 }

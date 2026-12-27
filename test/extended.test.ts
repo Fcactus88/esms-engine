@@ -1,11 +1,12 @@
-// What is not in ESMS+: zones, set pieces, dribbling, age, instructions, man marking and training.
+// What is not in ESMS+: position names, zones, set pieces, dribbling, age, instructions, man marking, crowding, referees, heading, pressing, half-time and training.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { DATA_DIR } from '../src/data-dir.ts';
 import {
-  DATA_DIR, en, extend, parseConfig, parseLineup, parsePhrases, parseRoster, parseTactics, playMatch, replaceUnavailable, trainRoster, updateRoster,
-  validateLineup, writeLineup, writeRoster, type Config, type Lineup, type PlayerRecord,
+  en, extend, headingOf, LEVELS, parseConfig, parseLineup, parsePhrases, parsePosition, parseRoster, parseTactics, scaleRoster, playFirstHalf, playMatch, replaceUnavailable, ROLES, roleOf, trainRoster, updateRoster,
+  validateHalfTime, validateLineup, writeLineup, writePosition, writeRoster, type Config, type Lineup, type PlayerRecord,
 } from '../src/index.ts';
 
 const read = (...f: string[]) => readFileSync(join(DATA_DIR, ...f), 'utf8').replaceAll('\r\n', '\n');
@@ -21,12 +22,12 @@ const change = (t: Team, roster: (j: PlayerRecord) => Partial<PlayerRecord>, lin
   ({ roster: t.roster.map(j => ({ ...j, ...roster(j) })), lineup: { ...t.lineup, ...lineup } });
 /** The same team without anything that ESMS+ does not have. */
 const plain = (t: Team): Team => ({
-  roster: t.roster.map(({ side, dr, sp, dab, spab, ...j }) => j),
+  roster: t.roster.map(({ side, dr, sp, dab, spab, he, hab, ...j }) => j),
   lineup: { code: t.lineup.code, tactic: t.lineup.tactic, players: t.lineup.players.map(({ pos, name }) => ({ pos, name })), penaltyTaker: t.lineup.penaltyTaker, aggression: t.lineup.aggression, orders: [] },
 });
 
 test('with the switches off, the new data changes nothing', () => {
-  const without = parseConfig(read('league.dat').split('\n').filter(l => !/^(Zones|Side_Factor|Set_Pieces|Dribbling|Age|Instructions|Training|AB_Dribble|AB_Set)/.test(l)).join('\n'));
+  const without = parseConfig(read('league.dat').split('\n').filter(l => !/^(Zones|Side_Factor|Set_Pieces|Dribbling|Age|Instructions|Training|Crowding|Referees|Heading|Pressing|Half_Time|AB_Dribble|AB_Set|AB_Header)/.test(l)).join('\n'));
   for (let seed = 1; seed <= 100; seed++) assert.deepEqual(play(base, seed), play(without, seed, plain(amb), plain(sto)));
 });
 
@@ -38,6 +39,22 @@ test('rosters and lineups with the new data read back the same', () => {
   }
   assert.equal(amb.lineup.players[7].instruction, 'OUT');
   assert.throws(() => parseRoster(writeRoster(amb.roster).replace('LCR', 'LXR')), /Invalid side/);
+});
+
+test('positions are read with their usual names or with the short notation, and written with the names', () => {
+  for (const [name, place] of Object.entries(ROLES)) {
+    assert.deepEqual(parsePosition(name), place);
+    assert.equal(writePosition(place), name);
+    assert.equal(roleOf(place), name);
+  }
+  assert.deepEqual(parsePosition('DF:L:OFF'), parsePosition('LWB'));
+  assert.deepEqual(parsePosition('LB:DEF'), { pos: 'DF', side: 'L', instruction: 'DEF' });
+  assert.deepEqual(parsePosition('DF::OFF'), { pos: 'DF', instruction: 'OFF' });
+  for (const x of ['GK', 'DF', 'DF::OFF', 'AM:L', 'AM:L:IN', 'LB:DEF', 'ST:OFF', 'CB:OUT']) assert.equal(writePosition(parsePosition(x)), x);
+  // Orders use them too.
+  const order = (pos: string) => ({ ...amb, lineup: { ...amb.lineup, orders: [{ type: 'CHANGEPOS' as const, player: 8, pos, conditions: [{ type: 'MIN' as const, operator: '=', value: 30 }] }] } });
+  assert.deepEqual(validateLineup(order('LW').lineup, amb.roster, base, en), []);
+  for (let seed = 1; seed <= 20; seed++) assert.deepEqual(play(all, seed, order('LW')), play(all, seed, order('FW:L')));
 });
 
 test('invalid sides, instructions, takers and markers are reported', () => {
@@ -83,6 +100,20 @@ test('Dribbling: good dribblers get past more often', () => {
   assert.ok(rate(18) > rate(6) + 0.3);
 });
 
+test('Heading: good headers score more and good defenders concede less; without the skill, it comes from the others', () => {
+  const c = extend(base, ['Heading']), rs = series(c, amb, sto, 300), players = rs.flatMap(r => r.teams.flatMap(t => t.players));
+  const headed = players.reduce((s, p) => s + p.headedGoals!, 0), goals = rs.reduce((s, r) => s + r.teams[0].goals + r.teams[1].goals, 0);
+  assert.ok(headed > goals * 0.1 && headed < goals * 0.3, `${headed} of ${goals}`);
+  assert.equal(rs.flatMap(r => r.events).filter(e => e.type === 'goal' && e.header).length, headed);
+  assert.ok(goalDifference(series(all, change(amb, () => ({ he: 18 })), change(amb, () => ({ he: 1 })), 800)) > 0.25);
+  assert.equal(play(base, 1).teams[0].players[0].headers, undefined);
+  assert.deepEqual([[18, 3], [1, 18], [10, 10]].map(([tk, sh]) => headingOf({ ...plain(amb).roster[1], tk, sh })), [13, 12, 10]);
+  const old = parseRoster(writeRoster(amb.roster.map(({ he, hab, ...j }) => j)));
+  assert.deepEqual([old[1].he, old[1].dr], [undefined, amb.roster[1].dr], 'rosters without heading keep their columns');
+  const { roster } = updateRoster(amb.roster, play(c, 7).teams[0].players.map(p => ({ ...p, hab: 800 })), c, 1);
+  assert.equal(roster[5].he, amb.roster[5].he! + 1);
+});
+
 test('Age: veterans finish more tired', () => {
   const c = extend(base, ['Age']), fitness = (age: number) => mean(series(c, change(amb, () => ({ age })), sto, 20).flatMap(r => r.teams[0].players.filter(p => p.minutes >= 90 && p.pos !== 'GK').map(p => p.fitness)));
   assert.equal(fitness(20), fitness(29));
@@ -96,6 +127,41 @@ test('Instructions: OFF gives more goals at both ends, DEF fewer', () => {
   };
   assert.ok(goals('OFF') > goals() + 0.3);
   assert.ok(goals('DEF') < goals() - 0.3);
+});
+
+test('Crowding: a third player in the middle of a line gets in the way, and only with Zones', () => {
+  const shape = (line: string): Team => {
+    const places = line.split(' ').map(parsePosition);
+    return { roster: amb.roster.map(j => ({ ...j, side: 'LCR' })), lineup: { ...amb.lineup, marking: undefined, orders: [], players: amb.lineup.players.map(({ name, pos }, i) => ({ name, ...(places[i] ?? { pos }) })) } };
+  };
+  const wide = shape('GK RB CB CB LB CM CM LM RM ST ST'), narrow = shape('GK CB CB CB CB CM CM CM CM ST ST'), on = extend(base, ['Zones', 'Crowding']), off = extend(base, ['Zones']);
+  for (let seed = 1; seed <= 30; seed++) {
+    assert.deepEqual(play(on, seed, wide, wide), play(off, seed, wide, wide));
+    assert.deepEqual(play(extend(base, ['Crowding']), seed, narrow), play(base, seed, narrow));
+  }
+  // The default loss costs a quarter of a goal, too little to be seen in a short series.
+  const heavy = { ...on, values: { ...on.values, Crowding_Loss: '10' } };
+  assert.ok(goalDifference(series(heavy, narrow, wide)) < goalDifference(series(off, narrow, wide)) - 0.3);
+});
+
+test('Referees: a strict one books more, an average one changes nothing', () => {
+  const c = extend(base, ['Referees']), at = (strictness: number, seed: number) => playMatch({ config: c, tactics, phrases, home: amb, away: sto, seed, neutral: true, date: new Date(2026, 0, 1), referee: { name: 'The Referee', strictness } });
+  const yellows = (strictness: number) => mean(Array.from({ length: 400 }, (_, i) => at(strictness, 1 + i * 7919).teams[0].yellowCards));
+  assert.ok(yellows(20) > yellows(10) * 1.3 && yellows(10) > yellows(1) * 1.3);
+  for (let seed = 1; seed <= 30; seed++) assert.deepEqual(at(10, seed), play(base, seed));
+});
+
+test('Levels: 3 is the usual strength, and more level means more effect', () => {
+  const levels = (n: number) => ({ ...all, values: { ...all.values, ...Object.fromEntries(Object.keys(LEVELS).map(k => [k, String(n)])) } });
+  for (let seed = 1; seed <= 40; seed++) assert.deepEqual(play(levels(3), seed), play(all, seed));
+  for (const factors of Object.values(LEVELS)) {
+    assert.equal(factors[2], 1);
+    assert.ok(factors.every((x, i) => i === 0 || x > factors[i - 1]));
+  }
+  const wrong = change(amb, () => ({ side: 'R' }), { marking: undefined }), at = (n: number) => goalDifference(series(levels(n), wrong, change(amb, () => ({ side: 'LCR' }), { marking: undefined }), 300));
+  assert.ok(at(5) < at(1) - 0.5);
+  // Out of range counts as the nearest one.
+  assert.deepEqual(play(levels(9), 1), play(levels(5), 1));
 });
 
 test('Man marking: it is told once and the target takes part less', () => {
@@ -148,4 +214,101 @@ test('replacements: the marker is replaced and a missing taker is left to the en
   assert.equal(lineup.cornerTaker, undefined);
   assert.equal(lineup.marking!.marker, changes.find(c => c.playerOut === 'Pellworth')!.playerIn);
   assert.deepEqual(validateLineup(lineup, roster, base, en), []);
+});
+
+// ---------- Skill_Scale ----------
+
+const onHundred = (c: Config): Config => ({ ...c, values: { ...c.values, Skill_Scale: '100' } });
+const SKILLS = ['st', 'tk', 'ps', 'sh', 'dr', 'sp', 'he'] as const;
+const eachSkill = (f: (v: number) => number) => (j: PlayerRecord) => Object.fromEntries(SKILLS.map(k => [k, f(j[k]!)]));
+
+test('Skill_Scale: with every skill times five, the match is the same as on the usual scale, with everything on or off', () => {
+  const [home, away] = [amb, sto].map(t => change(t, eachSkill(v => v * 5)));
+  const same = (r: ReturnType<typeof play>, unit: number) => ({
+    events: r.events, teams: r.teams.map(t => ({ ...t, players: t.players.map(j => ({ ...j, kab: j.kab * unit, tab: j.tab * unit, pab: j.pab * unit, sab: j.sab * unit, dab: j.dab! * unit, spab: j.spab! * unit, hab: j.hab! * unit })) })),
+  });
+  for (const c of [base, all]) for (let seed = 1; seed <= 60; seed++) assert.deepEqual(same(play(onHundred(c), seed, home, away), 1), same(play(c, seed), 5));
+});
+
+test('Skill_Scale: every point counts, 89 is better than 85', () => {
+  const [good, bad] = [89, 85].map(v => change(amb, eachSkill(() => v)));
+  const d = goalDifference(series(onHundred(base), good, bad, 1500));
+  assert.ok(d > 0.2 && d < 0.7, String(d));
+});
+
+test('scaleRoster keeps the progress of each player and stays within the scale', () => {
+  const [j] = scaleRoster([{ ...amb.roster[0], st: 17, kab: 440, tk: 1, tab: 1, sh: 20, sab: 900, ps: -3 }], 20, 100);
+  assert.deepEqual([j.st, j.kab, j.tk, j.sh, j.sab, j.ps, j.pab], [87, 202, 5, 100, 999, 1, 1]);
+  const roster = [{ ...j, st: 100, tk: 100, ps: 100, sh: 100 }], [r] = parseRoster(writeRoster(roster));
+  assert.deepEqual([r.st, r.tk, r.ps, r.sh], [100, 100, 100, 100], 'three digits do not run together');
+});
+
+test('Skill_Scale: the updater takes several points at once and does not leave the scale', () => {
+  const c = onHundred(base), [record] = plain(amb).roster, [stats] = play(c, 1).teams[0].players;
+  const after = (st: number, kab: number, gain: number) => {
+    const r = updateRoster([{ ...record, st, kab }], [{ ...stats, name: record.name, kab: gain }], c, 1);
+    return [r.roster[0].st, r.roster[0].kab, r.changes.filter(x => x.detail === 'st').map(x => x.type).join()];
+  };
+  assert.deepEqual(after(85, 500, 2000), [87, 502, 'up']);
+  assert.deepEqual(after(85, 500, -1000), [84, 499, 'down']);
+  assert.deepEqual(after(100, 900, 500), [100, 999, '']);
+  assert.deepEqual(after(1, 10, -500), [1, 1, '']);
+});
+
+// ---------- Pressing ----------
+
+test('Pressing: playing hard cuts more plays, at the price of cards and tiredness; without the switch, it does not', () => {
+  const of = (c: Config, aggression: number) => {
+    const rs = series(c, change(amb, () => ({ ag: 25 }), { aggression, orders: [] }), change(sto, () => ({ ag: 25 })), 1200), us = rs.map(r => r.teams[0]);
+    return { conceded: mean(rs.map(r => r.teams[1].goals)), cards: mean(us.map(t => t.yellowCards)), fitness: mean(us.flatMap(t => t.players.filter(p => p.minutes >= 90 && p.pos !== 'GK').map(p => p.fitness))) };
+  };
+  const c = extend(base, ['Pressing']), soft = of(c, 1), hard = of(c, 20);
+  assert.ok(hard.conceded < soft.conceded - 0.05, `${soft.conceded} -> ${hard.conceded}`);
+  assert.ok(hard.cards > soft.cards && hard.fitness < soft.fitness - 1);
+  assert.ok(Math.abs(of(base, 20).fitness - of(base, 1).fitness) < 1);
+});
+
+// ---------- Half-time ----------
+
+const paused = { ...all, values: { ...all.values, Half_Time: '1' } };
+const input = (seed: number, home = amb, away = sto) => ({ config: paused, tactics, phrases, home, away, seed, date: new Date(2026, 0, 1) });
+
+test('Half_Time: the first half is the same as in the whole match, and without changes the match does not change', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const first = playFirstHalf(input(seed)), whole = playMatch(input(seed));
+    const changed = playMatch({ ...input(seed), halfTime: [{ tactic: 'A', aggression: 20, substitutions: [{ playerOut: first.teams[0].players.findLast(j => j.status === 'playing')!.name, playerIn: 'Nyholt' }] }, undefined] });
+    for (const r of [whole, changed]) {
+      assert.deepEqual(r.events.slice(0, first.events.length), first.events);
+      assert.ok(r.commentary.startsWith(first.commentary));
+      assert.deepEqual(r.teams.map(t => t.halfTimeGoals), first.teams.map(t => t.goals));
+    }
+    assert.equal(first.events.at(-1)!.type, 'half-time');
+    assert.deepEqual(playMatch({ ...input(seed), halfTime: [{}, undefined] }), whole);
+    assert.deepEqual(changed.events.slice(first.events.length).slice(0, 2).map(e => [e.type, e.minute, e.team]), [['substitution', 46, 0], ['tactic', 46, 0]]);
+    assert.ok(!JSON.stringify(first).includes('seed'));
+  }
+});
+
+test('Half_Time: positions, goalkeeper and orders', () => {
+  const orders = [{ type: 'TACTIC' as const, tactic: 'A', conditions: [{ type: 'MIN' as const, operator: '>=', value: 46 }] }], home = change(amb, () => ({}), { orders });
+  const r = playMatch({ ...input(3, home), halfTime: [{ tactic: 'D', cancelOrders: true, positions: [{ player: 'Kovatrel', pos: 'CAM' }], substitutions: [{ playerOut: 'Ostrel', playerIn: 'Whitlam' }] }, undefined] });
+  const late = r.events.slice(r.events.findIndex(e => e.type === 'half-time'));
+  assert.deepEqual(late.filter(e => e.team === 0 && e.type === 'tactic').map(e => e.detail), ['D']);
+  assert.ok(late.some(e => e.type === 'position' && e.player === 'Kovatrel' && e.detail === 'AM'));
+  const keepers = r.teams[0].players.filter(j => ['Ostrel', 'Whitlam'].includes(j.name));
+  assert.ok(keepers.every(j => j.minutes > 0) && keepers[0].minutes + keepers[1].minutes === r.teams[1].players.find(j => j.name === sto.lineup.players[0].name)!.minutes);
+});
+
+test('Half_Time: wrong changes are reported and never played; without the switch there is no pause', () => {
+  const [t] = playFirstHalf(input(1)).teams, bad = (c: Parameters<typeof validateHalfTime>[1]) => validateHalfTime(t, c, paused).length;
+  assert.equal(bad({}), 0);
+  assert.equal(bad({ tactic: 'Z', aggression: 21 }), 2);
+  assert.equal(bad({ substitutions: [{ playerOut: 'Whitlam', playerIn: 'Nyholt' }, { playerOut: 'Kovatrel', playerIn: 'Bassimbo' }] }), 2);
+  assert.equal(bad({ substitutions: [{ playerOut: 'Kovatrel', playerIn: 'Nyholt' }, { playerOut: 'Nyholt', playerIn: 'Saltoro' }] }), 1 + 0, 'a substitute does not go off again');
+  assert.equal(bad({ substitutions: ['Kovatrel', 'Bassimbo', 'Jesprit', 'Marrodan'].map((playerOut, i) => ({ playerOut, playerIn: ['Nyholt', 'Saltoro', 'Ederwyn', 'Corvane'][i] })) }), 1);
+  assert.equal(bad({ positions: [{ player: 'Ostrel', pos: 'ST' }] }), 1, 'nobody in goal');
+  assert.equal(bad({ positions: [{ player: 'Kovatrel', pos: 'CB' }, { player: 'Bassimbo', pos: 'CB' }] }), 2, 'too many defenders and no forwards');
+  assert.throws(() => playMatch({ ...input(1), halfTime: [{ tactic: 'Z' }, undefined] }), /Unknown tactic/);
+  assert.throws(() => playFirstHalf({ ...input(1), config: all }), /Half_Time is off/);
+  assert.throws(() => playMatch({ ...input(1), config: all, halfTime: [{}, undefined] }), /Half_Time is off/);
 });

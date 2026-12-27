@@ -18,6 +18,15 @@ export function parsePhrases(text: string): Phrases {
   return m;
 }
 
+type Ready = { text: string; odd: boolean };
+/** Each phrase is prepared once. */
+const prepared = new Map<string, Ready>();
+function prepare(f: string): Ready {
+  let r = prepared.get(f);
+  if (!r) prepared.set(f, r = { text: f.replaceAll('%%s', '%s').replaceAll('\\n', '\n'), odd: f.split('%').length > 6 });
+  return r;
+}
+
 /** printf reduced to what the phrases use: %s and %d, with optional width. */
 function format(f: string, args: (string | number)[]): string {
   let i = 0;
@@ -34,7 +43,7 @@ function format(f: string, args: (string | number)[]): string {
 export function phrase(fr: Phrases, rng: Random, event: string, args: (string | number)[], warn?: () => void): string {
   const options = fr.get(event);
   if (!options) throw new Error(`No phrases for ${event}`);
-  const f = options[options.length > 1 ? rng.random(options.length) : 0];
-  if (f.split('%').length > 6) warn?.();
-  return format(f.replaceAll('%%s', '%s'), args).replaceAll('\\n', '\n');
+  const f = prepare(options[options.length > 1 ? rng.random(options.length) : 0]);
+  if (f.odd) warn?.();
+  return format(f.text, args);
 }
