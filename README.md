@@ -4,6 +4,10 @@ Football match simulation engine in TypeScript, based on ESMS+ 3.40, itself deri
 
 Given the same data files and the same seed, it plays the same match as the original `ESMS.exe`, down to the last line of commentary. It knows nothing about web pages, users or databases.
 
+Version 2, with optional additions such as wings, set pieces and individual instructions, is in development in the [`v2`](https://github.com/ulileiva/esms-engine/tree/v2) branch.
+
+How a match is played and the format of the files are explained in the [documentation](https://github.com/ulileiva/esms-engine/tree/v2/docs), which covers both versions.
+
 Requires Node 24 or later. No dependencies.
 
 ```
