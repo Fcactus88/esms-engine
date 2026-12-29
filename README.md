@@ -4,6 +4,39 @@ Football match simulation engine in TypeScript, based on ESMS+ 3.40, itself deri
 
 Given the same data files and the same seed, it plays the same match as the original `ESMS.exe`, down to the last line of commentary. On top of that it has optional additions (wings, set pieces, dribbling, heading, age, individual instructions, crowding, referees, pressing, a pause at half-time, training), off by default. It knows nothing about web pages, users or databases.
 
+## Versions
+
+| | 1.0.0 | 2.0.0, in development |
+|---|---|---|
+| Where | branch `main`, tag `v1.0.0` | branch `v2` |
+| What it is | A faithful port of ESMS+ 3.40 | The same match, plus optional additions |
+| Same match as `ESMS.exe` with the same data and seed | Yes | Yes, with the additions off (the default) |
+| Tactics, conditional orders, cards, injuries, fitness, abilities, extra time and penalties | Yes | Yes |
+| Commentary and summary in English and Spanish | Yes | Yes |
+| Skills | tackling, passing, shooting, goalkeeping | also dribbling, set pieces and heading |
+| Positions | `GK DF DM MF AM FW` | also with side (`LB`, `CM`, `RW`...) |
+| Wings, set pieces, dribbling, heading, age, crowding, pressing, referees | No | Optional |
+| Individual instructions and man marking | No | Optional |
+| Pause at half-time to make changes | No | Optional |
+| Weekly training | No | Optional |
+| How much each addition matters | – | Levels from 1 to 5 |
+| Scale of the skills | 20 | 20 or 100 |
+| Installs as a dependency | No: clone it | Yes: it builds plain JavaScript |
+| Main entry free of Node modules, for servers without a disk | No | Yes |
+
+Version 2 can also play as version 1, with the classic mode. It is still in development, so names and numbers of the additions may still change. [CHANGELOG.md](CHANGELOG.md) has the details and how to move from one to the other.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/match.md](docs/match.md) | How a match is played, minute by minute, with the formulas. Both versions |
+| [docs/files.md](docs/files.md) | Rosters, lineups, orders, tactics, phrases and every setting that is used. Both versions |
+| [docs/additions.md](docs/additions.md) | What version 2 adds: what each addition does, its data, its level and its measured effect |
+| [docs/development.md](docs/development.md) | How the code is organised, what must not break and how to add something |
+
+## Quick start
+
 Requires Node 24 or later. No dependencies.
 
 ```
@@ -16,8 +49,10 @@ npm run match -- 1003 --extended  # with everything that ESMS+ does not have
 ## Use as a library
 
 ```
-npm install github:ulileiva/esms-engine#v2.0.0-beta.1
+npm install github:ulileiva/esms-engine#v2
 ```
+
+This installs the latest of version 2 and notes the exact commit in `package-lock.json`. To get later changes, run the same command again.
 
 Installing it builds `dist/`, in plain JavaScript, because Node does not run TypeScript inside `node_modules`. After changing `src/`, run `npm run build`.
 
@@ -40,36 +75,20 @@ console.log(summarize(result).map(line => line.text)); // 10-15 sentences; pass 
 const { roster, changes } = updateRoster(home.roster, result.teams[0].players, config, 1);
 ```
 
-## Beyond ESMS+
+## Additions in version 2
 
-Each addition has a switch in `league.dat`, all 0 by default. With them off, a match is the same as in version 1.0.0 and in the original, even if the roster and the lineup have the new data. `extend(config)` turns them all on; `extend(config, ['Zones', 'Age'])`, only some.
+Each one has a switch in `league.dat`, all 0 by default:
 
-| Switch | What it does |
-|---|---|
-| `Zones` | Each attack comes from the left, the centre or the right. Teams attack more where they are strong and the rival leaves room; the less cover there, the harder to stop. Always attacking from the same place is easier to read. Players out of their side give `Side_Factor` % (75) |
-| `Set_Pieces` | Corners, free kicks and penalties use the set piece skill. The team chooses who takes them; otherwise, the best one on the pitch |
-| `Dribbling` | In plays without a pass, the attacker may take on a defender: dribbling against tackling |
-| `Heading` | Some passes are crosses, above all from the wings, and most corners are headed: the heading of the attacker against that of the marker |
-| `Pressing` | An aggressive team cuts more plays, but tires more. Fouls, cards and injuries were already there |
-| `Half_Time` | Allows a pause at half-time to change the tactic, the aggression, the players and their positions |
-| `Age` | From 30 on, players tire more. In training, from 32 (35 for goalkeepers) skills fade |
-| `Instructions` | `OFF` and `DEF` move a quarter of a player's work to the other end, `IN` and `OUT` move them inside or wide (these two need `Zones`). Also man marking |
-| `Crowding` | From the third player in the middle of a line (defence, midfield or attack), each of them loses `Crowding_Loss` % (3) for every one beyond the second. Needs `Zones` |
-| `Referees` | `playMatch({ referee: { name, strictness } })`: strictness from 1 to 20 changes how many fouls are given and, above all, how many cards. With 10, or without a referee, nothing changes |
-| `Training` | `trainRoster(roster, { skill, minutes }, config)`, once a week: the team works on one skill, and those who are young and play learn more. `Training_Points` sets the pace |
+`Zones` (wings) · `Set_Pieces` · `Dribbling` · `Heading` · `Pressing` · `Age` · `Instructions` (and man marking) · `Crowding` · `Referees` · `Training` · `Half_Time`
 
-How much each addition matters is set with a level from 1 (hardly at all) to 5 (a lot): `Side_Level`, `Crowding_Level`, `Set_Pieces_Level`, `Dribbling_Level`, `Heading_Level`, `Pressing_Level`, `Instructions_Level` (also marking), `Age_Level` and `Referees_Level`. With 3, or without the key, each has the strength described above. They can be in `league.dat` or be set by the application in `config.values`; `LEVELS` lists them.
+```ts
+withMode(config, 'classic');       // ESMS+ as it was, like version 1.0.0
+withMode(config, 'extended');      // everything, at its usual strength
+extend(config, ['Zones', 'Age']);  // only some
+modeOf(config);                    // 'classic', 'extended' or 'custom'
+```
 
-`Skill_Scale` sets the scale of the skills: 20, as in ESMS+, or 100. With 100, skills go from 1 to 100 and every point counts, but the match is worked out in points of ESMS+, with decimals: 90 against 60 is the same match as 18 against 12. Players progress at the same pace, in smaller steps. `scaleRoster(roster, 20, 100)` converts a roster. The sample teams are on 20.
-
-New data, all optional:
-
-- **Roster:** five more columns at the end: `Sd` (sides where the player performs: `L`, `C`, `R` or several), `Dr` (dribbling), `Sp` (set pieces), `DAb` and `SpA` (their abilities). Two more, `Hd` (heading) and `HAb`, may follow. Without them, a player performs on any side, dribbles like the average of passing and shooting, takes set pieces like they pass, and heads according to tackling and shooting, whichever is better counting double.
-- **Lineup:** besides the positions of ESMS+ (`DF Name`), the usual names: `CB`, `LB`, `RB`, `LWB`, `RWB`, `CDM`, `CM`, `LM`, `RM`, `CAM`, `LW`, `RW` and `ST`. An instruction goes after them: `LB:DEF Name`. Wing-backs are full-backs with `OFF`. For anything without a name, line, side and instruction: `AM:L Name`, `DF::OFF Name`. `CK: Name` takes the corners, `FK: Name` the free kicks and `MARK: Name Rival` follows a rival. They go after `PK:`. In orders, `SUB 9 16 LW IF MIN >= 60`.
-- **Result:** `zones` in each team, `zone` in each chance, `dribbles` and `dribblesWon` in each player. With `Heading`, `header` in each chance, and `headers`, `headedGoals` and `headersWon` in each player.
-- **Half-time:** `playFirstHalf(input)` returns the first half, without the seed, and `playMatch({ ...input, halfTime: [home, away] })` plays that same first half and goes on with the changes. Everything else must be the same in both calls. `validateHalfTime` returns the problems of the changes. Do not let the seed reach the players before the end: with it, the second half can be played in advance.
-
-The numbers are tuned so that goals, shots, tackles and cards stay close to those of ESMS+.
+There is a single engine, not one per version: the additions sit on top of the original match, so a match in classic mode is the one 1.0.0 plays. More in [docs/additions.md](docs/additions.md).
 
 ## Commands
 

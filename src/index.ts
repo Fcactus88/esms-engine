@@ -2,9 +2,9 @@
 //
 // Library entry point: what an application can use. It needs no disk; the folder with the data files is in data-dir.ts.
 export {
-  dribblingOf, extend, headingOf, LEVELS, num, parseConfig, parseLineup, parsePosition, parseRoster, parseTactics, roleOf, ROLES, scaleRoster, setPiecesOf, validateLineup, writeLineup, writeOrder,
+  dribblingOf, extend, headingOf, LEVELS, modeOf, num, parseConfig, parseLineup, parsePosition, parseRoster, parseTactics, roleOf, ROLES, scaleRoster, setPiecesOf, validateLineup, withMode, writeLineup, writeOrder,
   writePosition, writeRoster,
-  type Condition, type Config, type Instruction, type LevelName, type Lineup, type Multipliers, type Order, type PlayerRecord, type Role, type Side,
+  type Condition, type Config, type Instruction, type LevelName, type Lineup, type Mode, type Multipliers, type Order, type PlayerRecord, type Role, type Side,
 } from './data.ts';
 export { en } from './locales/en.ts';
 export { es } from './locales/es.ts';

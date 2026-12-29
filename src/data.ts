@@ -55,6 +55,22 @@ export type LevelName = keyof typeof LEVELS;
 /** Strength of an addition at its level; levels out of range count as the nearest one. */
 export const strength = (c: Config, name: LevelName) => LEVELS[name][Math.min(5, Math.max(1, num(c, name, 3))) - 1];
 
+/** The usual value of what adjusts the additions. */
+const USUAL: Record<string, number> = { ...Object.fromEntries(Object.keys(LEVELS).map(k => [k, 3])), Side_Factor: 75, Crowding_Loss: 3, Training_Points: 60 };
+/** classic: ESMS+ as it was. extended: everything of version 2, at its usual strength. */
+export type Mode = 'classic' | 'extended';
+/** The same configuration in one of the modes. The rules of the competition and Skill_Scale, which depends on the rosters, stay as they are. */
+export function withMode(c: Config, mode: Mode): Config {
+  const on = mode === 'extended' ? '1' : '0', switches = [...EXTENSIONS, 'Half_Time'].map(k => [k, on]);
+  return { ...c, values: { ...c.values, ...Object.fromEntries(switches), ...Object.fromEntries(Object.entries(USUAL).map(([k, v]) => [k, String(v)])) } };
+}
+/** The mode of a configuration; custom if only some additions are on, or not at their usual strength. Half_Time does not count: it changes nothing by itself. */
+export function modeOf(c: Config): Mode | 'custom' {
+  const on = EXTENSIONS.filter(k => num(c, k) !== 0).length;
+  if (!on) return 'classic';
+  return on === EXTENSIONS.length && Object.entries(USUAL).every(([k, v]) => num(c, k, v) === v) ? 'extended' : 'custom';
+}
+
 /**
  * How many points of the roster make one of ESMS+: 1 on its usual scale, up to 20, and 5 with Skill_Scale = 100.
  * The match is worked out in points of ESMS+, with decimals, so its formulas keep their balance and every point of the roster counts.

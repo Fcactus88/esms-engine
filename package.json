@@ -1,6 +1,6 @@
 {
   "name": "esms-engine",
-  "version": "2.0.0-beta.1",
+  "version": "2.0.0-beta",
   "private": true,
   "description": "Football match simulation engine in TypeScript, based on ESMS+ 3.40",
   "license": "GPL-2.0-or-later",

@@ -1,0 +1,63 @@
+Home_Bonus = 400
+Games = Friendly
+Attendances_Pack = 0
+Cup = 0
+Extra_Time = 0
+Silver_Goal = 0
+Fitness = 1
+FitFactor = 25
+Min_DF = 3
+Max_DF = 5
+Max_DM = 2
+Min_MF = 0
+Max_MF = 6
+Max_AM = 3
+Min_FW = 1
+Max_FW = 4
+Num_Substitutions = 3
+Bench_Size = 5
+Max_Chance = 100
+Max_Skill = 5000
+Positions = 1
+Referees = 0
+Reports_Style = 1
+Reports_Type = 1
+Rerate0_999 = 1
+Skill_Abs = 1
+Stats_Pack = 1
+Stats_Details = 0
+Short_Sheet = 1
+T_Tactic = 90
+Tactic_7 = 1
+Tactical = 0
+Team_Data = 0
+DP_for_Yellow = 2
+DP_for_Red = 10
+Suspension_margin = 10
+Max_injury_length = 3
+Aggression = 1
+Conceded_Sub_Apps = 1
+Minutes = 1
+Prompt_To_Finish = 0
+Vidi = 0
+
+Abilities:
+AB_Goal = 28
+AB_Assist = 31
+AB_Victory_Random = 0
+AB_Clean_Sheet = 34
+AB_Ktk = 30
+AB_Kps = 26
+AB_Sht_On = 24
+AB_Sht_Off = 19
+AB_Sav = 23
+AB_OG = -12
+AB_Defeat_Random = 0
+AB_Concede = -10
+AB_Yellow = -2
+AB_Red = -10
+
+
+Abbrevations:
+amb = Amberport
+sto = Stonebridge
