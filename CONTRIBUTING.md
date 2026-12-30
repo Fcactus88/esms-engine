@@ -8,7 +8,7 @@ For anything big, open an issue first, so that we agree on the idea before you s
 
 You do not need any permission on this repository: work on your own copy and propose the change.
 
-1. Fork the repository on GitHub. Untick "Copy the `main` branch only", because the work happens in `v2`.
+1. Fork the repository on GitHub. The work happens in `v2`, the default branch; `main` stays at 1.0.0.
 2. Clone your fork and create a branch **from `v2`**. Node 24 or later, no dependencies.
 
    ```
@@ -19,7 +19,7 @@ You do not need any permission on this repository: work on your own copy and pro
    ```
 
 3. Make the change and run `npm test`. Two tests are skipped without the matches of the original: that is normal.
-4. Push the branch to your fork and open the pull request **against `v2`**. GitHub suggests `main`, which stays at 1.0.0: change it in the "base" menu.
+4. Push the branch to your fork and open the pull request **against `v2`**. GitHub runs the tests on it; the first time, the maintainer may have to approve the run.
 
 In the pull request, say what changes, why, and what you measured. One subject per pull request. The maintainer reviews it and merges it.
 
