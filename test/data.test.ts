@@ -52,3 +52,32 @@ test('seed 1003 always gives the same match', () => {
   const expected = readFileSync(join(import.meta.dirname, 'expected/amb-sto-1003.txt'), 'utf8').replaceAll('\r\n', '\n');
   assert.equal(play(1003).commentary, expected);
 });
+
+test('the seven new tactic variants validate and play cleanly', () => {
+  const variants = ['B', 'F', 'G', 'K', 'S', 'V', 'W'];
+  for (const t of variants) {
+    const h = { roster: home.roster, lineup: { ...home.lineup, tactic: t } };
+    const a = { roster: away.roster, lineup: { ...away.lineup, tactic: t } };
+    assert.deepEqual(validateLineup(h.lineup, h.roster, config, en), [], t);
+    const r = playMatch({ config, tactics, phrases: phrases.en, home: h, away: a, seed: 42, date: new Date(2026, 0, 1) });
+    assert.doesNotMatch(r.commentary, /<\w+>|%[sd]|undefined|NaN/, t);
+    assert.deepEqual(r.warnings, [], t);
+  }
+  const switching = {
+    roster: home.roster,
+    lineup: { ...home.lineup, tactic: 'B', orders: [{ type: 'TACTIC' as const, tactic: 'G', conditions: [{ type: 'MIN' as const, operator: '>=', value: 60 }] }] },
+  };
+  assert.deepEqual(validateLineup(switching.lineup, switching.roster, config, en), []);
+  const r = playMatch({ config, tactics, phrases: phrases.en, home: switching, away, seed: 7, date: new Date(2026, 0, 1) });
+  assert.ok(r.events.some(e => e.type === 'tactic' && e.detail === 'G'));
+});
+
+test('older 8-tactic files still load, reject partial new tactics and error on missing ones', () => {
+  const v1Text = readFileSync(join(import.meta.dirname, 'v1/tactics.dat'), 'utf8');
+  const v1Tactics = parseTactics(v1Text);
+  const classic = playMatch({ config, tactics: v1Tactics, phrases: phrases.en, home, away, seed: 1003, date: new Date(2026, 0, 1) });
+  assert.equal(classic.teams[0].goals, play(1003).teams[0].goals);
+  const missing = { roster: home.roster, lineup: { ...home.lineup, tactic: 'G' } };
+  assert.throws(() => playMatch({ config, tactics: v1Tactics, phrases: phrases.en, home: missing, away, seed: 1 }), /Tactic G is not defined in tactics\.dat/);
+  assert.throws(() => parseTactics(`${v1Text}\nB:DF [1.20, 0.30, 0.00]\n`), /tactics\.dat is incomplete/);
+});

@@ -16,6 +16,7 @@ Branch `v2`. It has no numbered versions until it is finished. With the addition
 - `Referees`: a named referee, from lenient to strict.
 - `Pressing`: aggressive teams cut more plays and tire more.
 - `Half_Time`: `playFirstHalf`, `halfTime` in `playMatch` and `validateHalfTime`.
+- Seven new single-letter tactic variants in `data/tactics.dat`: `B` (low block), `F` (modern total football), `G` (gegenpressing), `K` (tiki-taka), `S` (conservative control), `V` (vertical transition) and `W` (wing play). The eight classic tactics keep their exact ESMS+ 3.40 values and older 8-tactic files can still be read.
 
 **Also new:**
 

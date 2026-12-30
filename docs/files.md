@@ -33,7 +33,7 @@ Two header lines and one line per player, with 27 columns:
 
 ```
 amb                  team code
-N                    tactic: A C D E L N P T
+N                    tactic: A B C D E F G K L N P S T V W
 
 GK Ostrel            11 starters, the goalkeeper first
 DF Varnick
@@ -122,7 +122,7 @@ Neutral ground and extra time are not keys but options of `playMatch`: `neutral`
 
 ## `tactics.dat`
 
-`N:DF [1.00, 0.60, 0.20]` is how much a defender contributes in tackling, passing and shooting with the tactic `N`. `AvsD:FW [...]` replaces that line against a certain tactic.
+`N:DF [1.00, 0.60, 0.20]` is how much a defender contributes in tackling, passing and shooting with the tactic `N`. `AvsD:FW [...]` replaces that line against a certain tactic. Older 8-tactic files (`A C D E L N P T`) can still be read; selecting a newer tactic that is missing from the file throws an error.
 
 ## Phrases
 

@@ -20,7 +20,19 @@ Skills are designed for a scale up to 20.
 
 **Fatigue.** It starts at the player's fitness (100 is 1) if `Fitness` is on, and is multiplied by 0.996 every minute, except for the goalkeeper. Those on the pitch recover 15 minutes at half-time and 10 before extra time.
 
-**Tactics.** `N` normal, `A` attacking, `D` defensive, `C` counter-attack, `L` long ball, `P` passing, `E` European and `T` total. With `T` everybody performs at `T_Tactic` % (90).
+**Tactics.** The eight classic tactics from ESMS+ are `N` normal, `A` attacking, `D` defensive, `C` counter-attack, `L` long ball, `P` passing, `E` European and `T` total. With `T` everybody performs at `T_Tactic` % (90).
+
+Version 2 adds seven single-letter variants (without touching the classic eight or their mutual matchups):
+
+| Code | Tactic | Variant of | Strong against | Weak against |
+|---|---|---|---|---|
+| `B` | Low block / Catenaccio | `D`, `C` | `A`, `L`, `V`, `T` | `K`, `P`, `E`, `N` |
+| `F` | Modern total football | `T` *(no penalty)* | `E`, `N`, `W`, `T` | `G`, `S`, `A` |
+| `G` | Gegenpressing / High press | `A`, `E` | `P`, `K`, `F`, `T` | `L`, `V`, `C` |
+| `K` | Tiki-taka / Vertical possession | `P` | `D`, `B`, `N`, `T` | `G`, `C`, `V` |
+| `S` | Conservative control / Double pivot | `N`, `E`, `D` | `N`, `V`, `F`, `T` | `E`, `P`, `W` |
+| `V` | Vertical transition / Direct wingers | `C`, `L` | `G`, `A`, `K`, `T` | `B`, `D`, `S` |
+| `W` | Wing play / Crossing | `L`, `A` | `C`, `S`, `T` | `L`, `P`, `F` |
 
 ## Each minute
 

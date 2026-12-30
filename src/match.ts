@@ -300,7 +300,11 @@ function simulate(input: MatchInput, firstHalf: boolean): MatchResult | HalfTime
   // ---------- Team strength ----------
 
   function setLoadedTactics() {
-    for (let a = 0; a <= 1; a++) tact[a] = input.tactics[TACTICS.indexOf(team[a].tactic)][TACTICS.indexOf(team[1 - a].tactic)];
+    for (let a = 0; a <= 1; a++) {
+      const m = input.tactics[TACTICS.indexOf(team[a].tactic)][TACTICS.indexOf(team[1 - a].tactic)];
+      if (m[0][0] === -1) throw new Error(`Tactic ${team[a].tactic} is not defined in tactics.dat`);
+      tact[a] = m;
+    }
   }
 
   /**
@@ -1536,6 +1540,6 @@ function simulate(input: MatchInput, firstHalf: boolean): MatchResult | HalfTime
 /** A team's block in the original's .stt file. */
 function stt(e: TeamResult): string {
   const rows = e.players.map(j => `${pd(j.name, 13)} ${[j.played, j.asSub, j.minutes, j.manOfTheMatch, j.saves, j.conceded, j.tackles, j.keyPasses,
-    j.shots, j.goals, j.assists, j.dp, j.injured, j.kab, j.tab, j.pab, j.sab, -999, j.fitness].map(v => p(v, 3)).join(' ')}\n`);
+  j.shots, j.goals, j.assists, j.dp, j.injured, j.kab, j.tab, j.pab, j.sab, -999, j.fitness].map(v => p(v, 3)).join(' ')}\n`);
   return `${e.code} ${e.goals}\n${rows.join('')}\n`;
 }

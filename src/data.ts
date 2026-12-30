@@ -5,7 +5,8 @@ import { en } from './locales/en.ts';
 import type { Locale } from './locales/locale.ts';
 
 export const POSITIONS = ['GK', 'DF', 'DM', 'MF', 'AM', 'FW'];
-export const TACTICS = ['A', 'C', 'D', 'E', 'L', 'N', 'P', 'T'];
+export const CLASSIC_TACTICS = ['A', 'C', 'D', 'E', 'L', 'N', 'P', 'T'];
+export const TACTICS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'K', 'L', 'N', 'P', 'S', 'T', 'V', 'W'];
 
 // ---------- Configuration ----------
 
@@ -96,7 +97,11 @@ export function parseTactics(text: string): Multipliers {
     // The general line only fills what is still empty: if a tactic is repeated, the first one wins.
     else for (const x of m[t]) x[f] = x[f].map((y, i) => (y === -1 ? v[i] : y));
   }
-  if (m.flat(3).includes(-1)) throw new Error('tactics.dat is incomplete');
+  for (let i = 0; i < TACTICS.length; i++) {
+    const vals = m[i].flat(2);
+    const hasAny = vals.some(v => v !== -1), hasMissing = vals.includes(-1);
+    if (CLASSIC_TACTICS.includes(TACTICS[i]) ? hasMissing : hasAny && hasMissing) throw new Error('tactics.dat is incomplete');
+  }
   return m;
 }
 
@@ -291,8 +296,8 @@ export function writeOrder(o: Order): string {
 export function writeLineup(a: Lineup): string {
   const js = a.players.map(j => `${writePosition(j)} ${j.name}`);
   return [a.code, a.tactic, '', ...js.slice(0, 11), '', ...js.slice(11), '', `PK: ${a.penaltyTaker}`, '',
-    ...(a.cornerTaker ? [`CK: ${a.cornerTaker}`] : []), ...(a.freeKickTaker ? [`FK: ${a.freeKickTaker}`] : []),
-    ...(a.marking ? [`MARK: ${a.marking.marker} ${a.marking.target}`] : []), `AGG ${a.aggression}`, ...a.orders.map(writeOrder)].join('\r\n') + '\r\n';
+  ...(a.cornerTaker ? [`CK: ${a.cornerTaker}`] : []), ...(a.freeKickTaker ? [`FK: ${a.freeKickTaker}`] : []),
+  ...(a.marking ? [`MARK: ${a.marking.marker} ${a.marking.target}`] : []), `AGG ${a.aggression}`, ...a.orders.map(writeOrder)].join('\r\n') + '\r\n';
 }
 
 /** Returns the problems that prevent playing; empty if the lineup is valid. */
