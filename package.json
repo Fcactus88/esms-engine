@@ -15,6 +15,7 @@
     "build": "node --no-warnings scripts/build.js",
     "prepare": "node --no-warnings scripts/build.js",
     "match": "node src/cli.ts",
+    "lab": "node --no-warnings lab/cli.ts",
     "compare": "node src/compare.ts test/matches",
     "test": "node --no-warnings --test \"test/*.test.ts\""
   }

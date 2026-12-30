@@ -44,25 +44,25 @@ The numbers are our own, tuned by simulation so that the game stays close to ESM
 
 From 1 (hardly at all) to 5 (a lot). With 3, or without the key, each addition has its usual strength. `LEVELS` has the exact multipliers. They are meant for tuning a competition: use the same ones for every team.
 
-Goal difference per match that each decision is worth, measured with the sample team against itself (2000 to 4000 matches per case, ±0.06):
+Goal difference per match that each decision is worth, measured with the sample team against itself, and with the same team at half its skills (3000 matches per case, ±0.05 to ±0.07). `npm run lab` repeats it: see [development.md](development.md#the-laboratory).
 
-| Decision | Level 3 | Level 4 | Level 5 |
-|---|---|---|---|
-| Four players out of their side | −0.5 | −0.8 | −1.1 |
-| Crowding the middle | −0.2 | −0.4 | −0.8 |
-| A set piece taker of 18 instead of 1 | +0.15 | +0.3 | +0.45 |
-| Forwards with dribbling of 18 instead of 1 | +0.1 | +0.25 | +0.4 |
-| Defenders and forwards with heading of 18 instead of 1 | +0.2 | +0.35 | +0.45 |
-| Senseless individual instructions | −0.3 | −0.4 | −0.6 |
-| A team aged 35 against one aged 25 | −0.4 | −0.75 | −1.2 |
+| Decision | Level 3 | Level 4 | Level 5 | Weak, 3 | Weak, 4 | Weak, 5 |
+|---|---|---|---|---|---|---|
+| Four players out of their side | −0.53 | −0.77 | −1.06 | −0.54 | −0.81 | −1.10 |
+| Crowding the middle | −0.24 | −0.39 | −0.71 | −0.28 | −0.45 | −0.73 |
+| A set piece taker of 18 instead of 1 | +0.17 | +0.32 | +0.47 | +0.23 | +0.40 | +0.59 |
+| Forwards with dribbling of 18 instead of 1 | +0.12 | +0.24 | +0.38 | +0.20 | +0.30 | +0.41 |
+| Defenders and forwards with heading of 18 instead of 1 | +0.21 | +0.36 | +0.50 | +0.31 | +0.56 | +0.67 |
+| Pressing: `AGG` 20 against 1 | +0.15 | +0.23 | +0.31 | +0.21 | +0.34 | +0.45 |
+| Senseless individual instructions | −0.29 | −0.37 | −0.54 | −0.31 | −0.44 | −0.60 |
+| A team aged 35 against one aged 25 | −0.38 | −0.65 | −0.98 | −0.32 | −0.65 | −0.94 |
 
 Other effects, at level 3:
 
-- **Pressing:** `AGG` 20 is worth +0.10 goals against 10, for 1.24 yellows instead of 1.07 and two points less of fitness at the end.
-- **Referees:** with strictness 1, 10 and 20, about 1.0, 2.2 and 3.4 yellows per match, and 0.06, 0.20 and 0.51 reds.
+- **Pressing:** `AGG` 20 is worth +0.13 goals against 10, for 1.22 yellows instead of 1.05 and a point and a half less of fitness at the end.
+- **Referees:** with strictness 1, 10 and 20, about 1.0, 2.1 and 3.4 yellows per match, and 0.06, 0.20 and 0.48 reds.
 - **Man marking** hardly pays off at any level: what it takes from the target, the marker pays.
-
-These come from a strong team; weaker ones have not been measured.
+- **Set pieces:** if no taker reaches 16 (80 out of 100), raising the level lowers the goals.
 
 ## Skills up to 100
 

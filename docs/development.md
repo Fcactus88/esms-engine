@@ -29,6 +29,7 @@ The code is TypeScript that Node runs directly, without compiling. Applications 
 | `src/random.ts`, `src/phrases.ts` | Randomness and phrases |
 | `src/data-dir.ts` | Folder of the data files. The only part of the library that needs a disk |
 | `src/cli.ts`, `src/compare.ts` | Console commands |
+| `lab/` | The laboratory, to measure changes. Not part of the package |
 
 ## What must not break
 
@@ -47,8 +48,28 @@ The code is TypeScript that Node runs directly, without compiling. Applications 
 4. New phrases in both languages, with the same number of variants and placeholders.
 5. If it has a number to adjust, its usual value in `USUAL`, for the modes.
 6. Tests in `test/extended.test.ts`: that it has the effect intended, and that it does nothing when off.
-7. Measure it: goals, shots, tackles and cards should stay close to those without it. With 3000 matches the margin is about ±0.06 goals, so do not trust smaller differences.
+7. Measure it with the [laboratory](#the-laboratory): goals, shots, tackles and cards should stay close to those without it. With 3000 matches the margin is about ±0.06 goals, so do not trust smaller differences.
 8. Document it in [additions.md](additions.md) and in the [changelog](../CHANGELOG.md).
+
+## The laboratory
+
+`npm run lab` plays a sample team against itself on neutral ground, thousands of times, with one thing changed. The difference in goals is what that thing is worth. The seeds are always the same.
+
+```
+npm run lab                                            # every case, with all the additions on
+npm run lab -- heading age --matches=5000              # some of them, with a smaller margin
+npm run lab -- heading --set=Heading_Level=5 --vs=     # a value against the usual ones
+npm run lab -- normal --set=classic,Heading=1 --vs=classic
+npm run lab -- --home="he=18:CB,ST; tactic=A" --away="tk=+2:DF"
+npm run lab -- set-pieces --strength=50 --set=Skill_Scale=100
+```
+
+- `--set` and `--vs`: `classic` or `extended` (by default) and any value of `league.dat`. With `--vs`, the row `change` compares match by match with the same seed.
+- `--home` and `--away`: what is changed in each team, separated by `;`. Skills, always out of 20 (`he=18`, `tk=+2`), `ag`, `age` and `fit`, for the whole roster or, after a colon, for some starters (`DF`, `CB`, `TAKERS`); `tactic`, `aggression`, `formation`, `instruction=OFF:CB`, `order=TACTIC A IF MIN = 60`, `side=swap` and `mark=best`.
+- `--strength`: percentage of their skills both teams keep, to measure with weaker ones.
+- `hash` identifies the matches of a case, commentary and all. After a change that should not alter anything, such as a faster calculation, it must be the same with the same `--matches`.
+
+A new addition needs its case in `CASES`, in `lab/lab.ts`.
 
 ## Tests
 
@@ -59,6 +80,7 @@ The code is TypeScript that Node runs directly, without compiling. Applications 
 | `test/extended.test.ts` | The additions, one by one and together, and that they do nothing when off |
 | `test/data.test.ts` | Data files and phrases |
 | `test/ext.test.ts` | Exact rounding |
+| `test/lab.test.ts` | That the laboratory measures what it says |
 
 `test/v1/` has the data files of 1.0.0 and a fingerprint of each match, written by the code of 1.0.0. If that test fails, fix the code: **never write the fingerprints again to make it pass**.
 

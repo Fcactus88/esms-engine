@@ -75,6 +75,20 @@ console.log(summarize(result).map(line => line.text)); // 10-15 sentences; pass 
 const { roster, changes } = updateRoster(home.roster, result.teams[0].players, config, 1);
 ```
 
+### The other functions
+
+| Function | What for |
+|---|---|
+| `validateLineup(lineup, roster, config)` | Problems that prevent playing. Call it before `playMatch` |
+| `replaceUnavailable` | Covers those injured or suspended |
+| `writeRoster`, `writeLineup`, `writeOrder` | The opposite of reading: back to the text of the files |
+| `parsePosition`, `writePosition`, `roleOf`, `ROLES` | From `LB` to line, side and instruction, and back |
+| `dribblingOf`, `setPiecesOf`, `headingOf` | Those skills, also for players whose roster does not have them |
+| `num(config, key)` | A value of the configuration, as a number |
+| `trainRoster`, `playFirstHalf`, `validateHalfTime`, `scaleRoster` | Version 2: see [docs/additions.md](docs/additions.md) |
+
+The types of what goes in and out (`MatchInput`, `MatchResult`, `TeamInput`, `MatchEvent`, `PlayerStats`...) are exported too, with their comments.
+
 ## Additions in version 2
 
 Each one has a switch in `league.dat`, all 0 by default:
@@ -94,6 +108,7 @@ There is a single engine, not one per version: the additions sit on top of the o
 
 ```
 npm test                                    # tests
+npm run lab                                 # measures what each decision is worth (docs/development.md)
 npm run compare                             # compares with matches played by ESMS.exe (see below)
 npm run match -- 1003 abc xyz --teams=folder   # a match between your own teams
 ```
