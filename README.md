@@ -34,6 +34,7 @@ Version 2 can also play as version 1, with the classic mode. It is still in deve
 | [docs/files.md](docs/files.md) | Rosters, lineups, orders, tactics, phrases and every setting that is used. Both versions |
 | [docs/additions.md](docs/additions.md) | What version 2 adds: what each addition does, its data, its level and its measured effect |
 | [docs/development.md](docs/development.md) | How the code is organised, what must not break and how to add something |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to send a change, and what it must respect |
 
 ## Quick start
 
