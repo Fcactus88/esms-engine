@@ -186,6 +186,12 @@ function simulate(input: MatchInput, firstHalf: boolean): MatchResult | HalfTime
   /** Skills are used in points of ESMS+, whatever the scale of the roster. */
   const unit = skillUnit(config);
   if ((firstHalf || input.halfTime) && !num(config, 'Half_Time')) throw new Error('Half_Time is off');
+  // Before playing, so that an order or a change at half-time cannot stop the match halfway. An older tactics.dat may lack the newer tactics.
+  [input.home, input.away].forEach(({ lineup }, a) => {
+    for (const t of [lineup.tactic, ...lineup.orders.map(o => (o.type === 'TACTIC' ? o.tactic : undefined)), input.halfTime?.[a]?.tactic]) {
+      if (t !== undefined && input.tactics[TACTICS.indexOf(t)]?.[0][0][0] === -1) throw new Error(`${lineup.code}: tactic ${t} is not defined in tactics.dat`);
+    }
+  });
   const pressingOn = num(config, 'Pressing') !== 0, pressingK = strength(config, 'Pressing_Level');
   const zonesOn = num(config, 'Zones') !== 0, setPiecesOn = num(config, 'Set_Pieces') !== 0, dribblingOn = num(config, 'Dribbling') !== 0, headingOn = num(config, 'Heading') !== 0;
   const ageOn = num(config, 'Age') !== 0, instructionsOn = num(config, 'Instructions') !== 0;
@@ -300,11 +306,7 @@ function simulate(input: MatchInput, firstHalf: boolean): MatchResult | HalfTime
   // ---------- Team strength ----------
 
   function setLoadedTactics() {
-    for (let a = 0; a <= 1; a++) {
-      const m = input.tactics[TACTICS.indexOf(team[a].tactic)][TACTICS.indexOf(team[1 - a].tactic)];
-      if (m[0][0] === -1) throw new Error(`Tactic ${team[a].tactic} is not defined in tactics.dat`);
-      tact[a] = m;
-    }
+    for (let a = 0; a <= 1; a++) tact[a] = input.tactics[TACTICS.indexOf(team[a].tactic)][TACTICS.indexOf(team[1 - a].tactic)];
   }
 
   /**
@@ -1540,6 +1542,6 @@ function simulate(input: MatchInput, firstHalf: boolean): MatchResult | HalfTime
 /** A team's block in the original's .stt file. */
 function stt(e: TeamResult): string {
   const rows = e.players.map(j => `${pd(j.name, 13)} ${[j.played, j.asSub, j.minutes, j.manOfTheMatch, j.saves, j.conceded, j.tackles, j.keyPasses,
-  j.shots, j.goals, j.assists, j.dp, j.injured, j.kab, j.tab, j.pab, j.sab, -999, j.fitness].map(v => p(v, 3)).join(' ')}\n`);
+    j.shots, j.goals, j.assists, j.dp, j.injured, j.kab, j.tab, j.pab, j.sab, -999, j.fitness].map(v => p(v, 3)).join(' ')}\n`);
   return `${e.code} ${e.goals}\n${rows.join('')}\n`;
 }

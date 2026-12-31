@@ -296,8 +296,8 @@ export function writeOrder(o: Order): string {
 export function writeLineup(a: Lineup): string {
   const js = a.players.map(j => `${writePosition(j)} ${j.name}`);
   return [a.code, a.tactic, '', ...js.slice(0, 11), '', ...js.slice(11), '', `PK: ${a.penaltyTaker}`, '',
-  ...(a.cornerTaker ? [`CK: ${a.cornerTaker}`] : []), ...(a.freeKickTaker ? [`FK: ${a.freeKickTaker}`] : []),
-  ...(a.marking ? [`MARK: ${a.marking.marker} ${a.marking.target}`] : []), `AGG ${a.aggression}`, ...a.orders.map(writeOrder)].join('\r\n') + '\r\n';
+    ...(a.cornerTaker ? [`CK: ${a.cornerTaker}`] : []), ...(a.freeKickTaker ? [`FK: ${a.freeKickTaker}`] : []),
+    ...(a.marking ? [`MARK: ${a.marking.marker} ${a.marking.target}`] : []), `AGG ${a.aggression}`, ...a.orders.map(writeOrder)].join('\r\n') + '\r\n';
 }
 
 /** Returns the problems that prevent playing; empty if the lineup is valid. */

@@ -28,10 +28,10 @@ Version 2 adds seven single-letter variants (without touching the classic eight 
 |---|---|---|---|---|
 | `B` | Low block / Catenaccio | `D`, `C` | `A`, `L`, `V`, `T` | `K`, `P`, `E`, `N` |
 | `F` | Modern total football | `T` *(no penalty)* | `E`, `N`, `W`, `T` | `G`, `S`, `A` |
-| `G` | Gegenpressing / High press | `A`, `E` | `P`, `K`, `F`, `T` | `L`, `V`, `C` |
+| `G` | Gegenpressing / High press | `A`, `E` | `P`, `K`, `F`, `T` | `L`, `V`, `C`, `N` |
 | `K` | Tiki-taka / Vertical possession | `P` | `D`, `B`, `N`, `T` | `G`, `C`, `V` |
 | `S` | Conservative control / Double pivot | `N`, `E`, `D` | `N`, `V`, `F`, `T` | `E`, `P`, `W` |
-| `V` | Vertical transition / Direct wingers | `C`, `L` | `G`, `A`, `K`, `T` | `B`, `D`, `S` |
+| `V` | Vertical transition / Direct wingers | `C`, `L` | `G`, `A`, `K`, `T` | `B`, `S`, `P`, `N` |
 | `W` | Wing play / Crossing | `L`, `A` | `C`, `S`, `T` | `L`, `P`, `F` |
 
 ## Each minute

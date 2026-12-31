@@ -76,8 +76,14 @@ test('older 8-tactic files still load, reject partial new tactics and error on m
   const v1Text = readFileSync(join(import.meta.dirname, 'v1/tactics.dat'), 'utf8');
   const v1Tactics = parseTactics(v1Text);
   const classic = playMatch({ config, tactics: v1Tactics, phrases: phrases.en, home, away, seed: 1003, date: new Date(2026, 0, 1) });
-  assert.equal(classic.teams[0].goals, play(1003).teams[0].goals);
+  assert.equal(classic.commentary, play(1003).commentary);
   const missing = { roster: home.roster, lineup: { ...home.lineup, tactic: 'G' } };
-  assert.throws(() => playMatch({ config, tactics: v1Tactics, phrases: phrases.en, home: missing, away, seed: 1 }), /Tactic G is not defined in tactics\.dat/);
+  assert.throws(() => playMatch({ config, tactics: v1Tactics, phrases: phrases.en, home: missing, away, seed: 1 }), /tactic G is not defined in tactics\.dat/);
+  // Also when it would only be used later, or never: the error comes before the match starts.
+  const order = { type: 'TACTIC' as const, tactic: 'G', conditions: [{ type: 'SCORE' as const, operator: '>=', value: 90 }] };
+  const later = { roster: away.roster, lineup: { ...away.lineup, orders: [order] } };
+  assert.throws(() => playMatch({ config, tactics: v1Tactics, phrases: phrases.en, home, away: later, seed: 1 }), /tactic G is not defined in tactics\.dat/);
+  const paused = { ...config, values: { ...config.values, Half_Time: '1' } };
+  assert.throws(() => playMatch({ config: paused, tactics: v1Tactics, phrases: phrases.en, home, away, seed: 1, halfTime: [undefined, { tactic: 'G' }] }), /tactic G is not defined in tactics\.dat/);
   assert.throws(() => parseTactics(`${v1Text}\nB:DF [1.20, 0.30, 0.00]\n`), /tactics\.dat is incomplete/);
 });

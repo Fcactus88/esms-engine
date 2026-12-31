@@ -122,7 +122,7 @@ Neutral ground and extra time are not keys but options of `playMatch`: `neutral`
 
 ## `tactics.dat`
 
-`N:DF [1.00, 0.60, 0.20]` is how much a defender contributes in tackling, passing and shooting with the tactic `N`. `AvsD:FW [...]` replaces that line against a certain tactic. Older 8-tactic files (`A C D E L N P T`) can still be read; selecting a newer tactic that is missing from the file throws an error.
+`N:DF [1.00, 0.60, 0.20]` is how much a defender contributes in tackling, passing and shooting with the tactic `N`. `AvsD:FW [...]` replaces that line against a certain tactic. Older 8-tactic files (`A C D E L N P T`) can still be read; if a lineup, an order or a change at half-time uses a tactic that is missing from the file, `playMatch` throws an error before the match starts.
 
 ## Phrases
 
